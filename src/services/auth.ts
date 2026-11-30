@@ -16,7 +16,7 @@ import {
 import { auth } from "./firebase";
 import { BRETHREN_ENABLED } from "@/src/constants/features";
 import { deleteConnectionData } from "./connections";
-import { turnOffThisDevice } from "./notifications";
+import { deviceWantedKey, turnOffThisDevice } from "./notifications";
 import { createUserProfile, deleteUserData } from "./firestore";
 import { clearDeviceMarks } from "./verseMarks";
 
@@ -130,7 +130,7 @@ export async function deleteAccount(currentPassword: string) {
   await deleteUser(user);
   // Data kept on this device (highlights, reading position, daily verse)
   await clearDeviceMarks(user.uid);
-  await AsyncStorage.multiRemove(DEVICE_DATA_KEYS);
+  await AsyncStorage.multiRemove([...DEVICE_DATA_KEYS, deviceWantedKey(user.uid)]);
 }
 
 /** On-device keys holding a user's data, cleared when their account is deleted. */
