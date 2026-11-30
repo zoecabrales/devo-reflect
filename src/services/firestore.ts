@@ -45,6 +45,7 @@ export const USER_COLLECTIONS = [
   "growth-calendar",
   "reading-plans",
   "memory-verses",
+  "verse-marks",
   "notifications",
   "push-subscriptions",
 ] as const;
