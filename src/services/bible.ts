@@ -131,8 +131,9 @@ export interface ChapterVerse {
 }
 
 /**
- * Returns all verses for a given book + chapter from the Bible data bundled
- * with the app, so it works offline and does not hit the network.
+ * Returns all verses for a given book + chapter. The built-in versions come
+ * from the app itself; on the web each book is downloaded when first needed
+ * (see downloadVersion).
  */
 export async function fetchChapter(
   bookId: string,
@@ -142,7 +143,7 @@ export async function fetchChapter(
   if (BIBLE_VERSIONS.find((v) => v.id === version)?.online) {
     return fetchOnlineChapter(version, bookId, chapter);
   }
-  const verses = loadChapter(version, bookId, chapter);
+  const verses = await loadChapter(version, bookId, chapter);
   return verses.map((text, i) => ({ verse: i + 1, text }));
 }
 
@@ -252,11 +253,57 @@ async function fetchOnlineChapter(
   return verses;
 }
 
-/** Reads one chapter (array of verse texts, verse 1 first) from bundled data. */
-function loadChapter(version: string, bookId: string, chapter: number): string[] {
+/** Reads one chapter (array of verse texts, verse 1 first) of a built-in book. */
+async function loadChapter(
+  version: string,
+  bookId: string,
+  chapter: number,
+): Promise<string[]> {
   const loadBook = BIBLE_DATA[version]?.[bookId];
   if (!loadBook) return [];
-  return loadBook()[chapter - 1] ?? [];
+  return (await loadBook()).default[chapter - 1] ?? [];
+}
+
+// ── Downloading ahead (web) ─────────────────────────────────────────────────
+
+/** Books fetched at a time, leaving room for what the person is doing. */
+const DOWNLOADS_AT_ONCE = 3;
+const downloads = new Map<string, Promise<void>>();
+
+/**
+ * Quietly fetches every book of a built-in version, so any of them opens even
+ * if the connection drops while the app is open. Skipped in the phone apps
+ * (the books are inside them), for online versions, and when the browser asks
+ * to save data. Never throws; a later call tries again after a failure.
+ */
+export function downloadVersion(version: string): Promise<void> {
+  const books = BIBLE_DATA[version];
+  const saveData =
+    typeof navigator !== "undefined" &&
+    (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
+  // Only in a browser (the phone apps have no document)
+  const web = typeof document !== "undefined";
+  if (!web || !books || saveData) return Promise.resolve();
+  let download = downloads.get(version);
+  if (!download) {
+    const waiting = Object.values(books);
+    const worker = async () => {
+      for (let next = waiting.shift(); next; next = waiting.shift()) {
+        await next();
+      }
+    };
+    download = Promise.all(
+      Array.from({ length: DOWNLOADS_AT_ONCE }, worker),
+    ).then(
+      () => {},
+      () => {
+        waiting.length = 0; // Probably offline: stop here
+        downloads.delete(version);
+      },
+    );
+    downloads.set(version, download);
+  }
+  return download;
 }
 
 export interface BibleVerse {
@@ -446,7 +493,8 @@ export async function fetchDailyVerse(uid: string): Promise<BibleVerse> {
     }
   }
   if (!verse) {
-    const text = loadChapter(BIBLE_VERSION, ref.book, ref.chapter)[ref.verse - 1];
+    const asv = await loadChapter(BIBLE_VERSION, ref.book, ref.chapter);
+    const text = asv[ref.verse - 1];
     if (!text) {
       throw new Error(`Verse not found: ${ref.bookLabel} ${ref.chapter}:${ref.verse}`);
     }

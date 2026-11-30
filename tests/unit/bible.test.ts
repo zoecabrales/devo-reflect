@@ -250,3 +250,44 @@ describe("Verse of the Day version", () => {
     expect(verse).toMatchObject({ version: "ESV", text: "ESV text" });
   });
 });
+
+describe("downloadVersion", () => {
+  const { downloadVersion } = require("@/src/services/bible") as typeof import("@/src/services/bible");
+  const { BIBLE_DATA } = require("@/src/services/bibleData") as typeof import("@/src/services/bibleData");
+  const books = BIBLE_DATA["en-ylt"];
+  const real = { ...books };
+  let loaded: string[] = [];
+  const fake = (failing?: string) => {
+    loaded = [];
+    for (const id of Object.keys(real)) {
+      books[id] = async () => {
+        if (id === failing) throw new Error("offline");
+        loaded.push(id);
+        return { default: [] };
+      };
+    }
+  };
+  beforeEach(() => Object.assign(globalThis, { document: {} }));
+  afterEach(() => {
+    delete (globalThis as { document?: unknown }).document;
+    Object.assign(books, real);
+  });
+
+  it("stops after a failure, and tries again next time", async () => {
+    fake("exodus");
+    await downloadVersion("en-ylt");
+    expect(loaded.length).toBeLessThan(10);
+
+    fake();
+    await downloadVersion("en-ylt");
+    expect(loaded).toHaveLength(66);
+  });
+
+  it("does nothing outside a browser or for an online version", async () => {
+    fake();
+    await downloadVersion("esv");
+    delete (globalThis as { document?: unknown }).document;
+    await downloadVersion("en-kjv");
+    expect(loaded).toEqual([]);
+  });
+});

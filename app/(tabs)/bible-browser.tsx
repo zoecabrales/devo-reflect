@@ -7,6 +7,7 @@ import {
     BibleBook,
     BibleVersion,
     ChapterVerse,
+    downloadVersion,
     fetchChapter,
     getChosenVersion,
     OnlineChapterError,
@@ -241,6 +242,7 @@ export default function BibleBrowser() {
     new Set(),
   );
   const savedUnderlinesRef = useRef(savedUnderlines);
+  const latestChapter = useRef(0);
   const [bookmarkConfirm, setBookmarkConfirm] = useState<string | null>(null);
   const [drawerVerse, setDrawerVerse] = useState<ChapterVerse | null>(null);
   // Select mode: verse numbers picked to bookmark / highlight / journal as one.
@@ -355,6 +357,8 @@ export default function BibleBrowser() {
     /** Read in context: verse(s) to mark, with their passage shaded. */
     context: number[] | null = null,
   ) {
+    // Books can take a moment to download: only the latest request is shown
+    const request = ++latestChapter.current;
     setBook(b);
     setChapter(ch);
     setScreen("verses");
@@ -378,6 +382,7 @@ export default function BibleBrowser() {
           loadBookmarks(uid),
           loadUnderlines(),
         ]);
+      if (request !== latestChapter.current) return;
       savedUnderlinesRef.current = underlines;
       setSavedUnderlines(underlines);
       setVerses(data);
@@ -424,10 +429,15 @@ export default function BibleBrowser() {
         bookLabel: b.label,
         chapter: ch,
       });
+      // Then the rest of this version, for reading without a connection
+      (ver ? Promise.resolve(ver) : getChosenVersion()).then((v) =>
+        downloadVersion(v.id),
+      );
     } catch (e) {
+      if (request !== latestChapter.current) return;
       setError(e instanceof OnlineChapterError ? e.reason : "unavailable");
     } finally {
-      setLoading(false);
+      if (request === latestChapter.current) setLoading(false);
     }
   }
 
@@ -1369,7 +1379,7 @@ export default function BibleBrowser() {
           <View style={styles.centered}>
             <Text style={[styles.emptyText, { color: theme.text }]}>
               {!version.online
-                ? "Could not load this chapter.\nCheck your connection."
+                ? "Could not load this chapter.\nCheck your connection and try again. If it keeps happening, reload the app."
                 : error === "offline"
                   ? `The ${version.label} needs an internet connection.\nCheck your connection and try again.`
                   : `The ${version.label} isn't available right now.\nPlease try again later.`}

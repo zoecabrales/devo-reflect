@@ -6,6 +6,7 @@ import { useAppTheme } from "@/src/contexts/ThemeContext";
 import { refreshStaleVerifiedToken } from "@/src/services/auth";
 import { auth } from "@/src/services/firebase";
 import { syncVerseMarks } from "@/src/services/verseMarks";
+import { downloadVersion, getChosenVersion } from "@/src/services/bible";
 import { refreshThisDevice } from "@/src/services/notifications";
 import {
     DESKTOP_CONTENT_ZOOM,
@@ -37,6 +38,8 @@ const ZOOMED_DESKTOP_TABS = new Set([
   "concordance",
 ]);
 
+const BIBLE_DOWNLOAD_DELAY_MS = 4000;
+
 type AuthState = "loading" | "unauthenticated" | "unverified" | "authenticated";
 
 export default function TabsLayout() {
@@ -56,6 +59,17 @@ export default function TabsLayout() {
 
   // Keep the Journal tab highlighted when composing
   const journalIsEffectivelyFocused = pathname.includes("journal-compose");
+
+  // Once the app has settled, fetch the Bible version in use, so it can be
+  // read even if the connection drops (web; see downloadVersion)
+  useEffect(() => {
+    if (authState !== "authenticated") return;
+    const timer = setTimeout(
+      () => getChosenVersion().then((v) => downloadVersion(v.id)),
+      BIBLE_DOWNLOAD_DELAY_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [authState]);
 
   // Auth state guard
   useEffect(() => {
