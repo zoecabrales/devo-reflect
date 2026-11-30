@@ -119,6 +119,8 @@ export default function Bookmarks() {
         </View>
         <TouchableOpacity
           style={[styles.deleteBtn, isTablet && styles.deleteBtnTablet]}
+          accessibilityRole="button"
+          accessibilityLabel="Delete bookmark"
           onPress={() => setDeleteTargetId(item.id)}
           activeOpacity={0.7}
         >

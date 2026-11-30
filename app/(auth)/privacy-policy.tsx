@@ -53,6 +53,8 @@ export default function PrivacyPolicy() {
       <View style={styles.header}>
         <TouchableOpacity
           style={styles.backBtn}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
           onPress={() => router.back()}
           activeOpacity={0.7}
         >

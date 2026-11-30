@@ -344,6 +344,8 @@ export default function JournalCompose() {
                 </View>
                 {/* Remove verse */}
                 <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove ${s.ref}`}
                   onPress={() =>
                     setDraft((prev) => ({
                       ...prev,

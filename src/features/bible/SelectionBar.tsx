@@ -4,7 +4,7 @@ import { styles } from "@/src/styles/bible-browser.styles";
 import { Ionicons } from "@expo/vector-icons";
 import { Text, TouchableOpacity, View } from "react-native";
 import { ActionButton } from "./ActionButton";
-import { HIGHLIGHT_COLORS } from "./readerConstants";
+import { HIGHLIGHT_COLOR_NAMES, HIGHLIGHT_COLORS } from "./readerConstants";
 
 /**
  * Select mode: actions for several verses at once (highlight, underline,
@@ -80,7 +80,7 @@ export function SelectionBar({
       </View>
 
       <View style={[styles.swatchRow, styles.selectionSwatches]}>
-        {HIGHLIGHT_COLORS.map((c) => (
+        {HIGHLIGHT_COLORS.map((c, i) => (
           <TouchableOpacity
             key={c}
             style={[
@@ -90,7 +90,8 @@ export function SelectionBar({
               isColorActive(c) && styles.swatchActive,
             ]}
             onPress={() => onHighlight(c)}
-            accessibilityLabel="Highlight selected verses"
+            accessibilityRole="button"
+            accessibilityLabel={`Highlight selected verses ${HIGHLIGHT_COLOR_NAMES[i]}`}
             activeOpacity={0.8}
           />
         ))}

@@ -1,10 +1,22 @@
 import { AppAlertHost } from "@/src/components/AppAlert";
+import { ErrorScreen } from "@/src/components/ErrorScreen";
 import { ThemeProvider } from "@/src/contexts/ThemeContext";
+import { hideSplashOnce } from "@/src/utils/splashGuard";
 import { Oswald_700Bold, useFonts } from "@expo-google-fonts/oswald";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
+import { useEffect } from "react";
 
 SplashScreen.preventAutoHideAsync();
+
+/** expo-router shows this if any screen crashes. */
+export function ErrorBoundary(props: { error: Error; retry: () => Promise<void> }) {
+  useEffect(() => {
+    // The splash may still be up if the crash happened during startup
+    hideSplashOnce();
+  }, []);
+  return <ErrorScreen {...props} />;
+}
 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Oswald_700Bold });

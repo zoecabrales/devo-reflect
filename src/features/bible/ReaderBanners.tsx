@@ -156,7 +156,7 @@ export function ChapterSearchBar({
         clearButtonMode="never"
       />
       {query.length > 0 && (
-        <TouchableOpacity onPress={onClear} activeOpacity={0.7}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear search" onPress={onClear} activeOpacity={0.7}>
           <Ionicons name="close-circle" size={16} color={theme.textSecondary} />
         </TouchableOpacity>
       )}
