@@ -11,7 +11,14 @@ const shared = {
     "^@/(.*)$": "<rootDir>/$1",
   },
   transform: {
-    "\\.[jt]sx?$": ["babel-jest", { presets: ["babel-preset-expo"] }],
+    "\\.[jt]sx?$": [
+      "babel-jest",
+      {
+        presets: ["babel-preset-expo"],
+        // Jest can't run the import() calls that load Bible books
+        plugins: [require.resolve("./tests/stubs/jsonImport")],
+      },
+    ],
   },
 };
 

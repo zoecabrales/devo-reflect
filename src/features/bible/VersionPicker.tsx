@@ -8,7 +8,7 @@ import { Text, TouchableOpacity, View } from "react-native";
 // Versions built into the app first, then the publishers' own editions,
 // which are fetched online
 const VERSION_GROUPS = [
-  { title: "Built in · works offline", online: false },
+  { title: "Built in · free to read", online: false },
   { title: "From the publishers · online", online: true },
 ];
 
