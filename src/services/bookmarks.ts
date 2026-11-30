@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { formatVerseNumbers } from "@/src/utils/verseNumbers";
 import {
     collection,
@@ -114,66 +113,4 @@ export async function addBookmark(
 export async function removeBookmark(uid: string, id: string): Promise<void> {
   if (!uid) return;
   await deleteDoc(doc(bookmarksRef(uid), id));
-}
-
-// ── Highlights ────────────────────────────────────────────────────────────────
-
-const HIGHLIGHTS_KEY = "@highlighted_verses";
-
-/** Returns a map of verseKey → hex color string */
-export async function loadHighlights(): Promise<Map<string, string>> {
-  const raw = await AsyncStorage.getItem(HIGHLIGHTS_KEY);
-  if (!raw) return new Map();
-  try {
-    return new Map(JSON.parse(raw) as [string, string][]);
-  } catch {
-    return new Map();
-  }
-}
-
-export async function saveHighlight(id: string, color: string): Promise<void> {
-  const current = await loadHighlights();
-  current.set(id, color);
-  await AsyncStorage.setItem(HIGHLIGHTS_KEY, JSON.stringify([...current]));
-}
-
-// ── Underlines ────────────────────────────────────────────────────────────────
-// A plain underline mark, separate from colour highlights (a verse can have
-// both). Stored on this device like highlights.
-
-const UNDERLINES_KEY = "@underlined_verses";
-
-/** Returns the set of underlined verse keys. */
-export async function loadUnderlines(): Promise<Set<string>> {
-  const raw = await AsyncStorage.getItem(UNDERLINES_KEY);
-  if (!raw) return new Set();
-  try {
-    return new Set(JSON.parse(raw) as string[]);
-  } catch {
-    return new Set();
-  }
-}
-
-// Writes run one after another so quick taps on several verses can't
-// overwrite each other's changes (each write reads the saved set first).
-let underlineWrites: Promise<void> = Promise.resolve();
-
-/** Underlines (on = true) or clears the underline of the given verse keys. */
-export function setUnderlines(ids: string[], on: boolean): Promise<void> {
-  const write = underlineWrites.then(async () => {
-    const current = await loadUnderlines();
-    for (const id of ids) {
-      if (on) current.add(id);
-      else current.delete(id);
-    }
-    await AsyncStorage.setItem(UNDERLINES_KEY, JSON.stringify([...current]));
-  });
-  underlineWrites = write.catch(() => {});
-  return write;
-}
-
-export async function removeHighlight(id: string): Promise<void> {
-  const current = await loadHighlights();
-  current.delete(id);
-  await AsyncStorage.setItem(HIGHLIGHTS_KEY, JSON.stringify([...current]));
 }

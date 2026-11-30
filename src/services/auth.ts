@@ -18,6 +18,7 @@ import { BRETHREN_ENABLED } from "@/src/constants/features";
 import { deleteConnectionData } from "./connections";
 import { turnOffThisDevice } from "./notifications";
 import { createUserProfile, deleteUserData } from "./firestore";
+import { clearDeviceMarks } from "./verseMarks";
 
 // Left on devices by the old 10-minute idle sign-out (removed: people now
 // stay signed in until they sign out). Cleared on sign-out and account
@@ -128,13 +129,12 @@ export async function deleteAccount(currentPassword: string) {
   }
   await deleteUser(user);
   // Data kept on this device (highlights, reading position, daily verse)
+  await clearDeviceMarks(user.uid);
   await AsyncStorage.multiRemove(DEVICE_DATA_KEYS);
 }
 
 /** On-device keys holding a user's data, cleared when their account is deleted. */
 const DEVICE_DATA_KEYS = [
-  "@highlighted_verses",
-  "@underlined_verses",
   "@reading_position",
   "@daily_verse",
   LAST_ACTIVE_KEY,

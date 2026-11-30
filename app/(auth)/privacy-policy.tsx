@@ -13,7 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 // Update when the policy's wording changes. The Brethren parts only show
 // while that feature is switched on, so update the date again on the day
 // Brethren is switched on in production.
-const EFFECTIVE_DATE = "November 17, 2026";
+const EFFECTIVE_DATE = "November 30, 2026";
 const CONTACT_EMAIL = "jirehzoe@gmail.com";
 
 function Section({
@@ -85,15 +85,14 @@ export default function PrivacyPolicy() {
           </Bullet>
           <Bullet>
             Content you create — journal entries, prayer requests, Bible
-            bookmarks, growth calendar entries, reading plan progress, and
-            memory verses. These are stored in your account so they are
+            bookmarks, verse highlights and underlines, growth calendar
+            entries, reading plan progress, and memory verses. These are stored in your account so they are
             available whenever you sign in.
           </Bullet>
           <Bullet>
-            Information kept only on your device — verse highlights,
-            underlines, and your last reading position (book and chapter).
-            These are saved in your browser or phone and are not uploaded to
-            our servers.
+            Information kept only on your device — your last reading position
+            (book and chapter). It is saved in your browser or phone and is not
+            uploaded to our servers.
           </Bullet>
           {BRETHREN_ENABLED && (
             <Bullet>
@@ -242,10 +241,10 @@ export default function PrivacyPolicy() {
           <Body>
             You can permanently delete your account and all associated data from
             Settings → Delete Account. This action is irreversible. Your journal
-            entries, prayer requests, bookmarks, growth calendar, reading plan
-            progress, and memory verses are permanently removed from our
-            servers, and the highlights, underlines, and reading position saved
-            on that device are cleared.
+            entries, prayer requests, bookmarks, highlights, underlines, growth
+            calendar, reading plan progress, and memory verses are permanently
+            removed from our servers, and the highlights, underlines, and
+            reading position saved on that device are cleared.
           </Body>
           {BRETHREN_ENABLED && (
             <Body>

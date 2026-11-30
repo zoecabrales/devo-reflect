@@ -5,6 +5,7 @@ import { TAB_ACTIVE_COLOR } from "@/src/constants/theme";
 import { useAppTheme } from "@/src/contexts/ThemeContext";
 import { refreshStaleVerifiedToken } from "@/src/services/auth";
 import { auth } from "@/src/services/firebase";
+import { syncVerseMarks } from "@/src/services/verseMarks";
 import {
     DESKTOP_CONTENT_ZOOM,
     useIsDesktop,
@@ -73,6 +74,8 @@ export default function TabsLayout() {
         // the email is verified (the Firestore rules check it)
         await refreshStaleVerifiedToken(user);
         if (active) setAuthState("authenticated");
+        // Highlights and underlines from other devices; not waited for
+        syncVerseMarks();
       }
     });
     return () => {

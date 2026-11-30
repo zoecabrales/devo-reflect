@@ -18,12 +18,15 @@ import {
     bookmarkId,
     formatVerseNumbers,
     loadBookmarks,
+} from "@/src/services/bookmarks";
+import {
     loadHighlights,
     loadUnderlines,
-    removeHighlight,
-    saveHighlight,
+    onMarksSynced,
+    setHighlights as saveHighlights,
     setUnderlines,
-} from "@/src/services/bookmarks";
+    syncVerseMarks,
+} from "@/src/services/verseMarks";
 import { auth } from "@/src/services/firebase";
 import {
   ShareImageSheet,
@@ -53,6 +56,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+    AppState,
     BackHandler,
     Platform,
     ScrollView,
@@ -300,6 +304,27 @@ export default function BibleBrowser() {
     }, [returnTo, router]),
   );
 
+  // Show marks as they arrive from the server, and look for newer ones when
+  // the app comes back to the front (say, after reading on another device)
+  useEffect(() => {
+    const unsubscribe = onMarksSynced(async () => {
+      const [saved, underlines] = await Promise.all([
+        loadHighlights(),
+        loadUnderlines(),
+      ]);
+      savedUnderlinesRef.current = underlines;
+      setSavedUnderlines(underlines);
+      setHighlights(saved);
+    });
+    const appState = AppState.addEventListener("change", (state) => {
+      if (state === "active") syncVerseMarks(book?.id);
+    });
+    return () => {
+      unsubscribe();
+      appState.remove();
+    };
+  }, [book?.id]);
+
   /** Stable key identifying a verse independent of translation. */
   function verseKey(bookId: string, ch: number, verseNum: number) {
     return `${bookId}-${ch}-${verseNum}`;
@@ -350,7 +375,7 @@ export default function BibleBrowser() {
         for (const n of autoHighlightVerses) {
           const key = verseKey(b.id, ch, n);
           if (finalHighlights.has(key)) continue;
-          await saveHighlight(key, HIGHLIGHT_COLORS[0]);
+          await saveHighlights([key], HIGHLIGHT_COLORS[0]);
           finalHighlights = new Map(finalHighlights);
           finalHighlights.set(key, HIGHLIGHT_COLORS[0]);
         }
@@ -378,6 +403,8 @@ export default function BibleBrowser() {
       }
       // Tick the chapter off in any reading plan (runs in the background)
       recordChapterRead(uid, b.id, ch);
+      // Fetch marks made on other devices; they appear when they arrive
+      syncVerseMarks(b.id);
       // Persist reading position so Home can show "Resume Reading"
       await saveReadingPosition({
         bookId: b.id,
@@ -533,10 +560,7 @@ export default function BibleBrowser() {
     if (!selection || !book) return;
     const keys = selection.map((n) => verseKey(book.id, chapter!, n));
     const allHaveIt = keys.every((k) => highlights.get(k) === color);
-    for (const k of keys) {
-      if (allHaveIt) await removeHighlight(k);
-      else await saveHighlight(k, color);
-    }
+    await saveHighlights(keys, allHaveIt ? null : color);
     setHighlights((prev) => {
       const next = new Map(prev);
       for (const k of keys) {
@@ -671,14 +695,14 @@ export default function BibleBrowser() {
     const key = verseKey(book.id, chapter!, drawerVerse.verse);
     if (highlights.get(key) === color) {
       // Tapping the active color again removes the highlight
-      await removeHighlight(key);
+      await saveHighlights([key], null);
       setHighlights((prev) => {
         const next = new Map(prev);
         next.delete(key);
         return next;
       });
     } else {
-      await saveHighlight(key, color);
+      await saveHighlights([key], color);
       setHighlights((prev) => new Map([...prev, [key, color]]));
     }
   }
