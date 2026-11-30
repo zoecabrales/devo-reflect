@@ -505,6 +505,8 @@ export function CalendarWidget({ inline = false }: { inline?: boolean } = {}) {
         {/* Month header */}
         <View style={styles.monthHeader}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Previous month"
             onPress={prevMonth}
             style={styles.navBtn}
             activeOpacity={0.7}
@@ -515,6 +517,8 @@ export function CalendarWidget({ inline = false }: { inline?: boolean } = {}) {
             {MONTH_NAMES[month]} {year}
           </Text>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Next month"
             onPress={nextMonth}
             style={styles.navBtn}
             activeOpacity={0.7}

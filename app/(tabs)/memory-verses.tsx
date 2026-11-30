@@ -572,7 +572,7 @@ export default function MemoryVerses() {
           <Text style={[styles.title, compact && styles.titleCompact, { color: theme.text }]}>
             Add from bookmarks
           </Text>
-          <TouchableOpacity onPress={() => setPickerOpen(false)} hitSlop={8}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Close" onPress={() => setPickerOpen(false)} hitSlop={8}>
             <Ionicons name="close" size={20} color={theme.text} />
           </TouchableOpacity>
         </View>

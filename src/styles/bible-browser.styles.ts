@@ -23,8 +23,13 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
   },
+  headerNarrow: {
+    gap: 6,
+  },
   headerCenter: {
     flex: 1,
+    // Take only the space the buttons leave, however long the title
+    minWidth: 0,
   },
   headerTitle: {
     fontSize: 17,

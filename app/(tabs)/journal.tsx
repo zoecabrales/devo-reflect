@@ -199,6 +199,8 @@ export default function Journal() {
           {!isDesktop && (
             <TouchableOpacity
               style={[styles.deleteBtn, isTablet && styles.deleteBtnTablet]}
+              accessibilityRole="button"
+              accessibilityLabel="Delete entry"
               onPress={() => setDeleteTargetId(item.id)}
               activeOpacity={0.7}
             >
@@ -283,6 +285,8 @@ export default function Journal() {
           <View style={styles.headerActions}>
             <TouchableOpacity
               style={[styles.helpBtn, { borderColor: theme.border }]}
+              accessibilityRole="button"
+              accessibilityLabel="How to use the journal"
               onPress={() => setGuideVisible(true)}
               activeOpacity={0.7}
             >

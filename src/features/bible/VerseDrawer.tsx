@@ -5,7 +5,7 @@ import { styles } from "@/src/styles/bible-browser.styles";
 import { Ionicons } from "@expo/vector-icons";
 import { Text, TouchableOpacity, View } from "react-native";
 import { ActionButton } from "./ActionButton";
-import { HIGHLIGHT_COLORS } from "./readerConstants";
+import { HIGHLIGHT_COLOR_NAMES, HIGHLIGHT_COLORS } from "./readerConstants";
 
 const SPACED = { marginTop: 10 };
 
@@ -68,7 +68,7 @@ export function VerseDrawer({
         Highlight
       </Text>
       <View style={styles.swatchRow}>
-        {HIGHLIGHT_COLORS.map((c) => (
+        {HIGHLIGHT_COLORS.map((c, i) => (
           <TouchableOpacity
             key={c}
             style={[
@@ -77,6 +77,9 @@ export function VerseDrawer({
               activeColor === c && styles.swatchActive,
             ]}
             onPress={() => onHighlight(c)}
+            accessibilityRole="button"
+            accessibilityLabel={`Highlight ${HIGHLIGHT_COLOR_NAMES[i]}`}
+            accessibilityState={{ selected: activeColor === c }}
             activeOpacity={0.8}
           />
         ))}

@@ -87,6 +87,9 @@ import { HIGHLIGHT_COLORS } from "@/src/features/bible/readerConstants";
 import { SelectionBar } from "@/src/features/bible/SelectionBar";
 import { VersionNotice } from "@/src/features/bible/VersionNotice";
 import { VersionPicker } from "@/src/features/bible/VersionPicker";
+import { ReaderTextSheet } from "@/src/features/bible/ReaderTextSheet";
+import { useReaderText } from "@/src/features/bible/useReaderText";
+import { readerTextStyle } from "@/src/utils/readerText";
 import { BookmarkConfirm, VerseDrawer } from "@/src/features/bible/VerseDrawer";
 import { styles } from "@/src/styles/bible-browser.styles";
 import { isDarkColor } from "@/src/utils/highlightStyle";
@@ -105,6 +108,8 @@ const CONTEXT_SPAN = 3;
 
 /** Two taps on a verse within this many ms open the verse panel. */
 const DOUBLE_TAP_MS = 260;
+/** From this width the reader's header has room for the text button. */
+const TEXT_BUTTON_MIN_WIDTH = 600;
 
 /** The plan day a chapter was opened from, if the params name a valid one. */
 function planFromParams(
@@ -214,6 +219,14 @@ export default function BibleBrowser() {
     getChosenVersion().then(setVersion);
   }, []);
   const [pickerVisible, setPickerVisible] = useState(false);
+  // Text size and line spacing, chosen in the reader
+  const [readerText, setReaderText] = useReaderText();
+  const [textSheetVisible, setTextSheetVisible] = useState(false);
+  // Phones have no room for a text button beside the title, so the option
+  // sits in the version sheet there
+  const textInHeader = useWindowDimensions().width >= TEXT_BUTTON_MIN_WIDTH;
+  const openText =
+    screen === "verses" ? () => setTextSheetVisible(true) : null;
   const [highlights, setHighlights] = useState<Map<string, string>>(new Map());
   const [bookmarked, setBookmarked] = useState<Set<string>>(new Set());
   const [journaled, setJournaled] = useState<Set<string>>(new Set());
@@ -1017,6 +1030,10 @@ export default function BibleBrowser() {
           textStyle={[
             styles.verseText,
             bookMode && styles.verseTextBook,
+            readerTextStyle(
+              readerText,
+              bookMode ? styles.verseTextBook : styles.verseText,
+            ),
             { color: theme.text },
           ]}
         />
@@ -1074,6 +1091,15 @@ export default function BibleBrowser() {
         onToggleSearch={() => setSearchVisible((v) => !v)}
         versionLabel={version.label}
         onOpenVersions={() => setPickerVisible(true)}
+        onOpenText={textInHeader ? openText : null}
+      />
+
+      <ReaderTextSheet
+        visible={textSheetVisible}
+        value={readerText}
+        theme={theme}
+        onChange={setReaderText}
+        onClose={() => setTextSheetVisible(false)}
       />
 
       {/* Read in context: what this passage is and where it sits */}
@@ -1123,6 +1149,14 @@ export default function BibleBrowser() {
         current={version}
         theme={theme}
         onClose={() => setPickerVisible(false)}
+        onOpenText={
+          !textInHeader && openText
+            ? () => {
+                setPickerVisible(false);
+                openText();
+              }
+            : null
+        }
         onPick={(v) => {
           setPickerVisible(false);
           setVersion(v);

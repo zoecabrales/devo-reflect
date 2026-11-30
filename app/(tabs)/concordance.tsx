@@ -298,7 +298,7 @@ export default function Concordance() {
           autoCapitalize="none"
         />
         {query.length > 0 && (
-          <TouchableOpacity onPress={() => handleQueryChange("")}>
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => handleQueryChange("")}>
             <Ionicons
               name="close-circle"
               size={16}

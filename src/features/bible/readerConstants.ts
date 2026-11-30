@@ -9,3 +9,15 @@ export const HIGHLIGHT_COLORS = [
   "#A0C4FF", // sky blue
   "#B5EAD7", // mint
 ];
+
+/** Their names, for screen readers (same order). */
+export const HIGHLIGHT_COLOR_NAMES = [
+  "yellow",
+  "green",
+  "blue",
+  "red",
+  "purple",
+  "orange",
+  "sky blue",
+  "mint",
+];

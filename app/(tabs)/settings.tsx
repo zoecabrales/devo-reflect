@@ -10,6 +10,7 @@ import { BRETHREN_ENABLED } from "@/src/constants/features";
 import { loadIncomingRequests } from "@/src/services/connections";
 import { useAppTheme } from "@/src/contexts/ThemeContext";
 import { signOutUser } from "@/src/services/auth";
+import { exportJournal } from "@/src/services/exportJournal";
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { useFocusEffect, useRouter } from "expo-router";
@@ -128,6 +129,22 @@ export default function Settings() {
         .catch(() => setRequestCount(0));
     }, []),
   );
+
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExportJournal() {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      if ((await exportJournal()) === 0) {
+        showAlert("Nothing to Export", "Your journal has no entries yet.");
+      }
+    } catch {
+      showAlert("Couldn't Export", "Please check your connection and try again.");
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function handleSignOut() {
     try {
@@ -313,6 +330,25 @@ export default function Settings() {
                 </View>
               </>
             )}
+          </View>
+
+          {/* A copy of what the person has written */}
+          <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>
+            Your data
+          </Text>
+          <View
+            style={[
+              styles.section,
+              { backgroundColor: theme.surface, borderColor: theme.border },
+            ]}
+          >
+            <SettingRow
+              icon="download-outline"
+              label={exporting ? "Preparing your journal…" : "Export journal"}
+              onPress={handleExportJournal}
+              theme={theme}
+              hideDivider
+            />
           </View>
 
           {/* Feedback section */}

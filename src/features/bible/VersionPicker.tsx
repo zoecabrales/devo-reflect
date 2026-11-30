@@ -19,12 +19,15 @@ export function VersionPicker({
   theme,
   onPick,
   onClose,
+  onOpenText,
 }: {
   visible: boolean;
   current: BibleVersion;
   theme: Theme;
   onPick: (version: BibleVersion) => void;
   onClose: () => void;
+  /** Adds a "Text size and spacing" row (phones); null leaves it out. */
+  onOpenText: (() => void) | null;
 }) {
   return (
     <AppModal
@@ -79,6 +82,25 @@ export function VersionPicker({
           })}
         </View>
       ))}
+      {/* Last, so it stays on screen when the list is taller than the phone */}
+      {onOpenText && (
+        <TouchableOpacity
+          style={styles.versionOption}
+          onPress={onOpenText}
+          accessibilityRole="button"
+          activeOpacity={0.7}
+        >
+          <Ionicons name="text" size={18} color={theme.text} />
+          <Text style={[styles.versionOptionDesc, { color: theme.text }]}>
+            Text size and spacing
+          </Text>
+          <Ionicons
+            name="chevron-forward"
+            size={16}
+            color={theme.textSecondary}
+          />
+        </TouchableOpacity>
+      )}
     </AppModal>
   );
 }
