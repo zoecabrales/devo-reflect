@@ -47,6 +47,10 @@ jest.mock("@/api/_lib/admin", () => ({
   callerUid: async (req: Request) =>
     req.headers.get("authorization")?.replace("Bearer ", "") || null,
 }));
+const mockCleanups: string[] = [];
+jest.mock("@/api/_lib/errorStore", () => ({
+  deleteOldReports: async (day: string) => mockCleanups.push(day),
+}));
 jest.mock("@/api/_lib/push", () => ({
   sendToUser: async (uid: string, m: { title: string; body: string }) => {
     if (mockBroken.has(uid)) throw new Error("send failed");
@@ -62,6 +66,7 @@ beforeEach(() => {
   created.clear();
   mockSent.length = 0;
   mockBroken.clear();
+  mockCleanups.length = 0;
 });
 
 // ── The Verse of the Day reminders ───────────────────────────────────────────
@@ -129,6 +134,14 @@ describe("/api/cron/reminders", () => {
     mockBroken.add("alice");
     expect((await run("slot=morning")).status).toBe(500);
     log.mockRestore();
+  });
+
+  it("clears old error reports with the morning run only", async () => {
+    await run("slot=evening");
+    await run("slot=morning&email=alice@example.com");
+    expect(mockCleanups).toHaveLength(0);
+    await run("slot=morning");
+    expect(mockCleanups).toHaveLength(1);
   });
 
   it("can send to a single account for testing", async () => {

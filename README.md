@@ -60,6 +60,8 @@ Accounts use email and password via Firebase Auth. New accounts require email ve
 
 User data is organized in Firestore under `users/{uid}` in sub-collections such as `bookmarks`, `journal`, `prayers` and `verse-marks` (highlights and underlines, one document per book, kept on the device too so they work offline). The daily verse cache is stored only on the device.
 
+When something in the app breaks, a report without the account is sent to `api/error` and saved in the `errorReports` collection (server only; read it in the Firebase console). Reports are limited to 200 a day and deleted after 30 days by the morning reminder job.
+
 The Bible text itself (ASV, KJV, WEB, BBE and YLT — all 66 books) is part of the app, under `assets/bible/<version>/<book>.json`. The phone apps carry every book. On the web each book is a separate file, downloaded when first needed; after sign-in the version in use is fetched in the background, so it keeps working if the connection drops while the app is open. To regenerate it, run `node scripts/build-bible-data.js`; it downloads the text and rewrites `src/services/bibleData.ts`. Only the concordance search still needs the network.
 
 ---
