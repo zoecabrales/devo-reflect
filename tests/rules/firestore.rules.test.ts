@@ -341,3 +341,14 @@ describe("sentNotifications (server only)", () => {
     await assertFails(setDoc(doc(as(ALICE), "sentNotifications/share_s2"), { at: 1 }));
   });
 });
+
+describe("error reports (server only)", () => {
+  it("can't be read or written from the app", async () => {
+    await seed("errorReports/2026-11-30_abc", { message: "boom" });
+    for (const db of [as(ALICE), signedOut()]) {
+      await assertFails(getDoc(doc(db, "errorReports/2026-11-30_abc")));
+      await assertFails(setDoc(doc(db, "errorReports/x"), { message: "spam" }));
+      await assertFails(setDoc(doc(db, "errorReportDays/2026-11-30"), { total: 0 }));
+    }
+  });
+});

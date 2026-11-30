@@ -20,6 +20,7 @@
 
 import { getDailyVerseRef, getPHTDateString } from "../../src/utils/dailyVerse";
 import { adminAuth, adminDb } from "../_lib/admin";
+import { deleteOldReports } from "../_lib/errorStore";
 import { notificationSettings, PushMessage, sendToUser } from "../_lib/push";
 
 export type ReminderSlot = "morning" | "evening";
@@ -132,6 +133,12 @@ export async function GET(request: Request): Promise<Response> {
   console.log(
     `reminders ${slot} ${date}: ${uids.length} accounts, ${sent} sent, ${skipped} skipped, ${failed} failed`,
   );
+  // Once a day, with the morning run: clear out old error reports
+  if (slot === "morning" && !email) {
+    await deleteOldReports(date).catch((e) =>
+      console.error("could not delete old error reports", e),
+    );
+  }
   const status = failed > 0 && sent === 0 ? 500 : 200;
   return json(status, { slot, date, accounts: uids.length, sent, skipped, failed });
 }

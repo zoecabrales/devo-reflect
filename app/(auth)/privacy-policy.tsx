@@ -96,6 +96,15 @@ export default function PrivacyPolicy() {
             (book and chapter). It is saved in your browser or phone and is not
             uploaded to our servers.
           </Bullet>
+          <Bullet>
+            Error reports — when something in the app breaks, it sends us the
+            error message, technical details of where it happened, the page,
+            the app version and your browser or device type. Reports are not
+            linked to your account, and the app strips email addresses and
+            longer quoted text from them, though a technical message could
+            still contain a fragment of what was on screen. They are stored on
+            our servers and deleted after about 30 days.
+          </Bullet>
           {BRETHREN_ENABLED && (
             <Bullet>
               Brethren — if you use this feature, the email addresses you send
@@ -126,6 +135,7 @@ export default function PrivacyPolicy() {
           <Bullet>
             To restore your Bible reading position when you reopen the app.
           </Bullet>
+          <Bullet>To find and fix problems in the app.</Bullet>
           {BRETHREN_ENABLED && (
             <Bullet>
               To deliver Brethren requests to the email address you enter, and

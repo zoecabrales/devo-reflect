@@ -9,8 +9,8 @@ import {
 
 /**
  * Shown instead of a blank page when a screen crashes. It sits outside the
- * app's theme and fonts, since those may be what failed. Nothing is reported
- * automatically.
+ * app's theme and fonts, since those may be what failed. The crash is
+ * reported without the account (app/_layout.tsx).
  */
 export function ErrorScreen({
   error,
