@@ -18,6 +18,9 @@ self.addEventListener("push", (event) => {
       icon: "/icon-192.png",
       badge: "/icon-192.png",
       tag: data.tag,
+      // A notification replaces an older one with the same tag; alert anyway,
+      // or an undismissed morning reminder makes the evening one silent
+      renotify: Boolean(data.tag),
       data: { url: data.url || "/" },
     }),
   );

@@ -8,6 +8,7 @@
 //   users/{uid}/push-subscriptions/{id}    each device they turned it on for
 // The server (api/notify.ts, api/cron/reminders.ts) reads them to send.
 
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { deleteDoc, doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 
@@ -29,6 +30,12 @@ const settingsRef = (uid: string) =>
   doc(db, "users", uid, "notifications", "settings");
 const deviceRef = (uid: string, id: string) =>
   doc(db, "users", uid, "push-subscriptions", id);
+
+/**
+ * Set on a device once an account turns notifications on there, and kept
+ * through sign-out, so that account (and no other) gets the device back.
+ */
+export const deviceWantedKey = (uid: string) => `@push_device_on:${uid}`;
 
 // ── What this device can do ──────────────────────────────────────────────────
 
@@ -107,21 +114,51 @@ export async function turnOnThisDevice(uid: string): Promise<void> {
   }
   const permission = await Notification.requestPermission();
   if (permission !== "granted") throw new NotificationsError("denied");
+  await registerThisDevice(uid);
+}
 
+/**
+ * Run when the app opens. Puts back a device this account turned on that has
+ * since lost its registration: removed at sign-out, or by the server because
+ * the subscription expired. Never asks for permission.
+ */
+export async function refreshThisDevice(uid: string): Promise<void> {
+  if (pushSupport() !== "available" || !VAPID_PUBLIC_KEY) return;
+  if (Notification.permission !== "granted") return;
+  if (await isThisDeviceOn(uid)) {
+    // Also covers devices turned on before this was remembered
+    await AsyncStorage.setItem(deviceWantedKey(uid), "1");
+    // Picks up a newer service worker
+    await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    return;
+  }
+  if (await AsyncStorage.getItem(deviceWantedKey(uid))) {
+    await registerThisDevice(uid);
+  }
+}
+
+/** Subscribes this browser (permission already given) and saves it. */
+async function registerThisDevice(uid: string): Promise<void> {
   await navigator.serviceWorker.register("/sw.js", { scope: "/" });
   const reg = await navigator.serviceWorker.ready;
-  const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) as BufferSource,
-    }));
+  let sub = await reg.pushManager.getSubscription();
+  // A subscription this account has no record of may be an expired one the
+  // server removed. Saving it again wouldn't work, so start a new one.
+  if (sub && !(await getDoc(deviceRef(uid, await deviceId(sub.endpoint)))).exists()) {
+    await sub.unsubscribe();
+    sub = null;
+  }
+  sub ??= await reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) as BufferSource,
+  });
   await setDoc(deviceRef(uid, await deviceId(sub.endpoint)), {
     type: "web",
     subscription: sub.toJSON(),
     userAgent: navigator.userAgent.slice(0, 200),
     createdAt: Date.now(),
   });
+  await AsyncStorage.setItem(deviceWantedKey(uid), "1");
 }
 
 /**
@@ -131,6 +168,12 @@ export async function turnOnThisDevice(uid: string): Promise<void> {
 export async function turnOffThisDevice(uid: string): Promise<void> {
   const sub = await currentSubscription();
   if (!sub) return;
+  // Devices turned on before this was remembered come back at the next sign-in
+  await isThisDeviceOn(uid)
+    .then(async (on) => {
+      if (on) await AsyncStorage.setItem(deviceWantedKey(uid), "1");
+    })
+    .catch(() => {}); // Offline: still turn the device off
   await deleteDoc(deviceRef(uid, await deviceId(sub.endpoint)));
   await sub.unsubscribe();
 }

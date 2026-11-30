@@ -6,6 +6,7 @@ import { useAppTheme } from "@/src/contexts/ThemeContext";
 import { refreshStaleVerifiedToken } from "@/src/services/auth";
 import { auth } from "@/src/services/firebase";
 import { syncVerseMarks } from "@/src/services/verseMarks";
+import { refreshThisDevice } from "@/src/services/notifications";
 import {
     DESKTOP_CONTENT_ZOOM,
     useIsDesktop,
@@ -76,6 +77,11 @@ export default function TabsLayout() {
         if (active) setAuthState("authenticated");
         // Highlights and underlines from other devices; not waited for
         syncVerseMarks();
+        // Keeps this device registered for notifications. Best effort: where
+        // it can't (Safari may want a tap), Settings still offers the button
+        refreshThisDevice(user.uid).catch((error) =>
+          console.warn("Notifications not refreshed", error),
+        );
       }
     });
     return () => {
