@@ -79,15 +79,40 @@ export function ShareImageSheet({
     url: string;
     blob: Blob;
     truncated: boolean;
+    /** The settings it was drawn with (see settingsKey) */
+    key: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const { height: windowHeight } = useWindowDimensions();
   const renderId = useRef(0);
+  const previewRef = useRef(preview);
+  useEffect(() => {
+    previewRef.current = preview;
+  }, [preview]);
+
+  // What the image should show right now. The preview is redrawn a moment
+  // after any change; until then it is out of date and must not be shared.
+  const settingsKey = target
+    ? JSON.stringify([target.reference, target.version, target.text, target.verses, format, style, note])
+    : "";
+  const previewReady = preview !== null && preview.key === settingsKey;
+
+  // Release the last image's memory when the sheet goes away
+  useEffect(
+    () => () => {
+      renderId.current++;
+      if (previewRef.current) URL.revokeObjectURL(previewRef.current.url);
+    },
+    [],
+  );
 
   // Redraw the preview when anything changes (the note after a short pause)
   useEffect(() => {
-    if (!target || !CAN_MAKE_IMAGES) return;
+    if (!target || !CAN_MAKE_IMAGES) {
+      renderId.current++; // a drawing still in progress is no longer wanted
+      return;
+    }
     const id = ++renderId.current;
     const t = setTimeout(async () => {
       try {
@@ -104,16 +129,17 @@ export function ShareImageSheet({
         const url = URL.createObjectURL(blob);
         setPreview((prev) => {
           if (prev) URL.revokeObjectURL(prev.url);
-          return { url, blob, truncated };
+          return { url, blob, truncated, key: settingsKey };
         });
       } catch {
         if (id === renderId.current) setMessage("Could not create the image.");
       }
     }, 250);
     return () => clearTimeout(t);
-  }, [target, format, style, note]);
+  }, [target, format, style, note, settingsKey]);
 
   function close() {
+    renderId.current++; // ignore a drawing that finishes after closing
     if (preview) URL.revokeObjectURL(preview.url);
     setPreview(null);
     setNote("");
@@ -122,7 +148,7 @@ export function ShareImageSheet({
   }
 
   async function handleShare() {
-    if (!target || !preview) return;
+    if (!target || !preview || !previewReady) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -144,16 +170,27 @@ export function ShareImageSheet({
   }
 
   function handleDownload() {
-    if (!target || !preview) return;
+    if (!target || !preview || !previewReady) return;
     downloadImage(preview.blob, imageFileName(target.reference));
     setMessage("Image saved to your downloads.");
   }
 
   async function handleShareText() {
     if (!target) return;
-    await Share.share({
-      message: `"${passageText(target)}"\n\n— ${captionFor(target)}`,
-    });
+    const message = `"${passageText(target)}"\n\n— ${captionFor(target)}`;
+    try {
+      await Share.share({ message });
+    } catch (e) {
+      // Closing the share dialog is not a problem
+      if ((e as Error)?.name === "AbortError") return;
+      // Browsers without a share dialog (e.g. desktop Firefox): copy instead
+      try {
+        await navigator.clipboard.writeText(message);
+        setMessage("Copied to your clipboard.");
+      } catch {
+        setMessage("Sharing isn't available in this browser.");
+      }
+    }
   }
 
   // Phones / tablets share; computers download (see prefersShareSheet)
@@ -314,11 +351,11 @@ export function ShareImageSheet({
 
             <TouchableOpacity
               onPress={handleShare}
-              disabled={!preview || busy}
+              disabled={!previewReady || busy}
               style={[
                 styles.btn,
                 { backgroundColor: theme.primary },
-                (!preview || busy) && styles.disabled,
+                (!previewReady || busy) && styles.disabled,
               ]}
               activeOpacity={0.85}
             >
@@ -341,7 +378,7 @@ export function ShareImageSheet({
               {shareSheet && (
               <TouchableOpacity
                 onPress={handleDownload}
-                disabled={!preview}
+                disabled={!previewReady}
                 style={[
                   styles.btn,
                   styles.btnFlex,
