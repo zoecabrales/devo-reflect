@@ -108,6 +108,8 @@ function parseBook(usfm, file) {
   for (const rawLine of s.split("\n")) {
     const line = rawLine.trim();
     if (!line) continue;
+    // Centered Hebrew-letter heading (the ASV's Psalm 119 letters)
+    if (/^\\qc\s+\S+ [A-Z]+\.?$/.test(line)) continue;
     if (SKIP_LINE.test(line)) {
       if (/\\v /.test(line)) throw new Error(`${code} ${chapter}: verse inside a skipped line: ${line}`);
       continue;
@@ -190,7 +192,13 @@ if (vplPath) {
     const m = /^(\w{3}) (\d+):(\d+) (.*)$/.exec(line);
     if (m) vpl.set(`${m[1]} ${m[2]}:${m[3]}`, m[4]);
   }
-  const norm = (t) => t.replace(/\s+/g, " ").replace(/\s+([,.;:!?’”])/g, "$1").trim();
+  // The ASV's and KJV's VPL text marks the translators' added words in [brackets]
+  const unbracket = version === "en-asv" || version === "en-kjv";
+  const norm = (t) =>
+    (unbracket ? t.replace(/[\[\]]/g, "") : t)
+      .replace(/\s+/g, " ")
+      .replace(/\s+([,.;:!?’”])/g, "$1")
+      .trim();
   const HEADING_WORDS = {
     psalms: new Set(
       ("ALEPH BETH GIMEL DALETH HE VAV ZAYIN HETH TETH YODH KAPH LAMEDH MEM NUN " +
@@ -215,15 +223,21 @@ if (vplPath) {
       verses.forEach((text, v) => {
         const expected = norm(vpl.get(`${vcode} ${c + 1}:${v + 1}`) ?? "");
         checked++;
+        const plain = unbracket ? text.replace(/[\[\]]/g, "") : text;
         const ok =
           expected === text ||
+          // Brackets sit in slightly different places in the two files
+          (unbracket && expected === text.replace(/[\[\]]/g, "")) ||
           // A verse the translation leaves out: empty in the VPL text, its
           // footnote here (see emptyVerseNote)
           (expected === "" && /^\[.+\]$/.test(text)) ||
           // Spacing only (e.g. around "Selah")
           expected.replace(/\s/g, "") === text.replace(/\s/g, "") ||
           // Psalm titles are part of verse 1 in the VPL text, left out here
-          (id === "psalms" && v === 0 && expected.endsWith(" " + text)) ||
+          (id === "psalms" && v === 0 && expected.endsWith(" " + plain)) ||
+          // The closing note of Habakkuk 3 ("For the Chief Musician, on my
+          // stringed instruments"), left out like the psalm titles
+          (id === "habakkuk" && c === 2 && v === 18 && expected.startsWith(plain + " For the Chief Musician")) ||
           // Headings the VPL text runs into a verse, left out here: Psalm 119's
           // Hebrew letters and the Song of Solomon's speaker labels
           (HEADING_WORDS[id] && withoutWords(expected, HEADING_WORDS[id]) === text);
