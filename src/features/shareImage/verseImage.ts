@@ -1,3 +1,4 @@
+import { wrapText } from "@/src/utils/textWrap";
 import { Platform } from "react-native";
 
 // ── Verse image (web) ────────────────────────────────────────────────────────
@@ -146,20 +147,8 @@ function wrapWords(
 
 /** Splits plain text into lines that fit maxWidth at the context's font. */
 function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number) {
-  const words = text.replace(/\s+/g, " ").trim().split(" ");
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    const test = line ? `${line} ${word}` : word;
-    if (ctx.measureText(test).width <= maxWidth || !line) {
-      line = test;
-    } else {
-      lines.push(line);
-      line = word;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
+  // A word wider than the line (a pasted link) is cut instead of running off the image
+  return wrapText(text, maxWidth, (t) => ctx.measureText(t).width);
 }
 
 function roundRect(
@@ -269,17 +258,23 @@ export async function renderVerseImage(
   if (truncated) {
     lines = lines.slice(0, maxLines);
     const last = lines[maxLines - 1];
-    const ellipsis: Word = [{ text: "…", num: false }];
-    // Make room for the "…" on the last line
+    // The "…" is glued to the last word (no space before it). Make room for
+    // it on the line, then add it.
     const lineWidth = (ws: Word[]) => {
       ctx.font = verseFonts(size).text;
       const sp = ctx.measureText(" ").width;
       return ws.reduce((sum, w, i) => sum + wordWidth(ctx, w, size) + (i ? sp : 0), 0);
     };
-    while (last.length > 1 && lineWidth([...last, ellipsis]) > maxText) {
+    const withEllipsis = (ws: Word[]): Word[] =>
+      ws.map((w, i) =>
+        i === ws.length - 1
+          ? w.map((p, j) => (j === w.length - 1 ? { ...p, text: p.text + "…" } : p))
+          : w,
+      );
+    while (last.length > 1 && lineWidth(withEllipsis(last)) > maxText) {
       last.pop();
     }
-    last.push(ellipsis);
+    lines[maxLines - 1] = withEllipsis(last);
   }
   const blockH = lines.length * lineH + extraH(noteLines);
 
