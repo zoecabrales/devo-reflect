@@ -1,10 +1,16 @@
 import { emitWatered } from "@/src/features/garden/wateredEvents";
+import { POUCH_SIZE } from "@/src/features/garden/gardenConstants";
 import { waterAll, type Garden, type Plant } from "@/src/features/garden/gardenRules";
+import {
+  clearPlants,
+  collectSeed,
+  plantSeed,
+  tradePouch,
+} from "@/src/features/garden/gardenSeeds";
 import { dateKeyOf } from "@/src/utils/dateKey";
 import { withTimeout } from "@/src/utils/withTimeout";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  deleteDoc,
   doc,
   getDoc,
   runTransaction,
@@ -14,9 +20,10 @@ import {
 import { db } from "./firebase";
 
 // Firestore path: users/{uid}/garden/main
-// One document per user. `plants` is a list so more can be added later
-// without changing existing data. Health and stage are never stored; they
-// are worked out from lastWateredOn and growthDays when shown.
+// One document per user, holding up to five plants and a pouch of seeds.
+// Health and stage are never stored; they are worked out from lastWateredOn
+// and growthDays when shown. `pouch` and the per-plant seed fields were added
+// later and are missing from older documents.
 function gardenDoc(uid: string) {
   return doc(db, "users", uid, "garden", "main");
 }
@@ -33,7 +40,10 @@ const syncedToday = new Map<string, string>();
 function parseGarden(data: DocumentData | undefined): Garden | null {
   if (!data || typeof data.lastWateredOn !== "string") return null;
   const plants = Array.isArray(data.plants) ? (data.plants as Plant[]) : [];
-  return { lastWateredOn: data.lastWateredOn, plants };
+  const pouch = Array.isArray(data.pouch)
+    ? data.pouch.filter((s): s is string => typeof s === "string").slice(0, POUCH_SIZE)
+    : [];
+  return { lastWateredOn: data.lastWateredOn, plants, pouch };
 }
 
 /** The user's garden, or null when nothing has been planted. */
@@ -122,10 +132,53 @@ export async function waterFromActivity(uid: string): Promise<void> {
   }
 }
 
-/** Removes a dead garden. The next watering plants a new random seed. */
-export async function clearGarden(uid: string): Promise<void> {
-  if (!uid) return;
-  await deleteDoc(gardenDoc(uid));
+/**
+ * Changes the saved garden with one of the pure rules, which returns the new
+ * garden or null when the change is not allowed. Returns the garden as saved,
+ * or null when nothing changed. Throws when it cannot be saved (offline).
+ */
+async function changeGarden(
+  uid: string,
+  change: (garden: Garden | null) => Garden | null,
+): Promise<Garden | null> {
+  if (!uid) return null;
+  const ref = gardenDoc(uid);
+  return runTransaction(db, async (tx) => {
+    const next = change(parseGarden((await tx.get(ref)).data()));
+    // merge: a later version may keep more fields in this document
+    if (next) tx.set(ref, { ...next, updatedAt: serverTimestamp() }, { merge: true });
+    return next;
+  });
+}
+
+/** Collects the seed a plant has ready into the pouch. */
+export function collectSeedFrom(uid: string, plantId: string): Promise<Garden | null> {
+  const today = dateKeyOf(Date.now());
+  return changeGarden(uid, (g) => (g ? collectSeed(g, plantId, today, Math.random) : null));
+}
+
+/** Plants the pouch seed at `index` in an empty spot. */
+export async function plantSeedFromPouch(uid: string, index: number): Promise<Garden | null> {
+  const today = dateKeyOf(Date.now());
+  const saved = await changeGarden(uid, (g) => plantSeed(g, index, today, Math.random));
+  // A seed planted in an empty garden can still be watered today
+  if (saved) syncedToday.delete(uid);
+  return saved;
+}
+
+/** Trades a full pouch for one random seed. */
+export function tradeSeedPouch(uid: string): Promise<Garden | null> {
+  return changeGarden(uid, (g) => (g ? tradePouch(g, Math.random) : null));
+}
+
+/**
+ * Removes the plants of a dead garden; the pouch is kept. The next watering
+ * plants a new random seed unless one is planted from the pouch first.
+ */
+export async function clearGarden(uid: string): Promise<Garden | null> {
+  if (!uid) return null;
+  const saved = await changeGarden(uid, (g) => (g ? clearPlants(g) : null));
   await AsyncStorage.removeItem(pendingKey(uid));
   syncedToday.delete(uid);
+  return saved;
 }

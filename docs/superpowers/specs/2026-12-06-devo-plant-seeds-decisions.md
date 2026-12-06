@@ -43,8 +43,9 @@ is weighted by rarity, roughly 70% common, 25% uncommon, 5% rare. The percentage
 and harvest intervals are starting values and can be tuned. Species can be added
 or moved between tiers after launch, but never removed or renamed.
 
-Note: the plant already built picks the starting species evenly from twelve
-(`pickSpecies`). It must change to the weighted draw over 30 before launch.
+Note: `pickSpecies` became the weighted draw in part 1 (garden and seeds for
+yourself), over the twelve species that exist. The eighteen new ones join it
+when their art is done.
 
 Rarer plants give seeds more slowly so that one rare tree cannot flood a circle
 of friends with rare seeds.

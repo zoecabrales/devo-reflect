@@ -1,5 +1,11 @@
 import { auth } from "@/src/services/firebase";
-import { clearGarden, loadGarden } from "@/src/services/garden";
+import {
+  clearGarden,
+  collectSeedFrom,
+  loadGarden,
+  plantSeedFromPouch,
+  tradeSeedPouch,
+} from "@/src/services/garden";
 import { dateKeyOf } from "@/src/utils/dateKey";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
@@ -11,8 +17,11 @@ import { onWatered } from "./wateredEvents";
  * focus and whenever the garden is watered.
  *   garden  — null when nothing is planted
  *   health  — null when nothing is planted
+ *   pouch   — the seeds waiting to be planted, as species ids
  *   loaded  — false until a load has succeeded
- *   replant — removes a dead garden
+ *   replant — removes the plants of a dead garden (the pouch is kept)
+ *   collect, plant, trade — the seed actions; each resolves to whether it
+ *     changed anything and rejects when it could not be saved
  */
 export function useGarden() {
   const uid = auth.currentUser?.uid ?? "";
@@ -42,10 +51,37 @@ export function useGarden() {
     ? healthFor(garden.lastWateredOn, today)
     : null;
 
-  const replant = useCallback(async () => {
-    await clearGarden(uid);
-    setGarden(null);
-  }, [uid]);
+  /** Runs a change and shows its result; a change that was refused reloads instead. */
+  const apply = useCallback(
+    async (change: Promise<Garden | null>) => {
+      const saved = await change;
+      if (saved) setGarden(saved);
+      else reload();
+      return !!saved;
+    },
+    [reload],
+  );
 
-  return { garden: planted ? garden : null, health, today, loaded, replant };
+  const replant = useCallback(() => apply(clearGarden(uid)), [apply, uid]);
+  const collect = useCallback(
+    (plantId: string) => apply(collectSeedFrom(uid, plantId)),
+    [apply, uid],
+  );
+  const plant = useCallback(
+    (index: number) => apply(plantSeedFromPouch(uid, index)),
+    [apply, uid],
+  );
+  const trade = useCallback(() => apply(tradeSeedPouch(uid)), [apply, uid]);
+
+  return {
+    garden: planted ? garden : null,
+    health,
+    pouch: garden?.pouch ?? [],
+    today,
+    loaded,
+    replant,
+    collect,
+    plant,
+    trade,
+  };
 }
