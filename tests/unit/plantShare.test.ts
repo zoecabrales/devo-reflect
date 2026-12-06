@@ -109,10 +109,16 @@ describe("soilSize", () => {
     expect(soilSize("pomegranate", 1)).toBeLessThan(soilSize("lily", 1));
   });
 
-  it("follows how tall the plant has grown, mostly late", () => {
+  it("follows how tall the plant has grown", () => {
     const sizes = [0, 0.25, 0.5, 0.75, 1].map((g) => soilSize("fig", g));
     for (let i = 1; i < sizes.length; i++) expect(sizes[i]).toBeLessThan(sizes[i - 1]);
-    expect(1 - sizes[2]).toBeLessThan(sizes[2] - sizes[4]); // less lost by half height than after it
+    expect(sizes[2]).toBeCloseTo(0.75);
+  });
+
+  it("has all but settled once the plant is nearly full height", () => {
+    // The last two stages are drawn about 8% apart in height
+    expect(soilSize("fig", 0.92) - soilSize("fig", 1)).toBeLessThan(0.01);
+    expect(1 - soilSize("fig", 0.1)).toBeLessThan(0.02); // and has barely begun under a sprout
   });
 
   it("stays within its limits and has a middle value for a new species", () => {

@@ -43,11 +43,14 @@ const SOIL_WHEN_GROWN_DEFAULT = 0.7;
  * How large to draw the mound of soil under a plant. `grown` is how tall the
  * plant stands now as a share of its full-grown height (0 for a seed, 1 when
  * fully grown), so the mound shrinks in step with the plant actually getting
- * taller, not with the stage number. A young plant is still small beside its
- * mound, so most of the shrinking comes late.
+ * taller, not with the stage number. The shrinking is gentle at both ends:
+ * a sprout is still small beside its mound, and once the plant is nearly its
+ * full height the mound has settled, so it does not keep shrinking under a
+ * tree that no longer looks any bigger.
  */
 export function soilSize(species: string, grown: number): number {
-  const share = Math.min(1, Math.max(0, grown)) ** 1.5;
+  const g = Math.min(1, Math.max(0, grown));
+  const share = g * g * (3 - 2 * g);
   const smallest = SOIL_WHEN_GROWN[species] ?? SOIL_WHEN_GROWN_DEFAULT;
   return 1 - (1 - smallest) * share;
 }
