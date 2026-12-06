@@ -48,6 +48,7 @@ export const USER_COLLECTIONS = [
   "verse-marks",
   "notifications",
   "push-subscriptions",
+  "garden",
 ] as const;
 
 /** Firestore allows at most 500 writes in one batch. */
