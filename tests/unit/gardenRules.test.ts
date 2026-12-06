@@ -2,11 +2,14 @@ import {
   daysBetween,
   healthFor,
   stageFor,
+  stageNameFor,
   statusLine,
   water,
   waterAll,
   type Garden,
 } from "@/src/features/garden/gardenRules";
+
+import { SPECIES } from "@/src/features/garden/gardenConstants";
 
 const first = () => 0; // random() that always picks the first species
 
@@ -62,6 +65,24 @@ describe("stageFor", () => {
   });
 });
 
+describe("stageNameFor", () => {
+  it("uses the tree names for trees", () => {
+    expect(stageNameFor("olive", 0)).toBe("Seed");
+    expect(stageNameFor("olive", 60)).toBe("Tree");
+    expect(stageNameFor("olive", 180)).toBe("Fruit-bearing");
+  });
+  it("uses flower names for the last four stages of flowers", () => {
+    expect(stageNameFor("rose", 14)).toBe("Young plant");
+    expect(stageNameFor("rose", 30)).toBe("Budding");
+    expect(stageNameFor("rose", 60)).toBe("Flowering");
+    expect(stageNameFor("rose", 100)).toBe("Full bloom");
+    expect(stageNameFor("rose", 180)).toBe("Flourishing");
+  });
+  it("falls back to the tree names for an unknown species", () => {
+    expect(stageNameFor("nope", 60)).toBe("Tree");
+  });
+});
+
 describe("water", () => {
   it("plants a seed on the first watering", () => {
     const g = water(null, "2026-12-06", first);
@@ -76,7 +97,9 @@ describe("water", () => {
   });
 
   it("picks the species from random()", () => {
-    expect(water(null, "2026-12-06", () => 0.99)?.plants[0].species).toBe("mustard");
+    expect(water(null, "2026-12-06", () => 0.99)?.plants[0].species).toBe(
+      SPECIES[SPECIES.length - 1].id,
+    );
   });
 
   it("does nothing on a second watering the same day", () => {

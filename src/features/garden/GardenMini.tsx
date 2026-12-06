@@ -3,7 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SPECIES } from "./gardenConstants";
-import { stageFor, statusLine } from "./gardenRules";
+import { stageFor, stageNameFor, statusLine } from "./gardenRules";
 import { PlantArt } from "./PlantArt";
 import { useGarden } from "./useGarden";
 
@@ -18,7 +18,7 @@ export function GardenMini() {
   const plant = garden?.plants[0];
   const stage = stageFor(plant?.growthDays ?? 0);
   const title = plant
-    ? `${SPECIES.find((s) => s.id === plant.species)?.name ?? "Plant"} · ${stage.name}`
+    ? `${SPECIES.find((s) => s.id === plant.species)?.name ?? "Plant"} · ${stageNameFor(plant.species, plant.growthDays)}`
     : "Your seed is waiting";
   const subtitle =
     plant && garden

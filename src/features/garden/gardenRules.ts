@@ -2,6 +2,7 @@
 // Spec: docs/superpowers/specs/2026-12-06-devo-plant-design.md
 import {
   DEAD_AFTER_DAYS,
+  FLOWER_LATE_STAGE_NAMES,
   SPECIES,
   STAGES,
   THIRSTY_AFTER_DAYS,
@@ -51,6 +52,17 @@ export function stageFor(growthDays: number): { index: number; name: string } {
     if (growthDays >= STAGES[i].from) index = i;
   }
   return { index, name: STAGES[index].name };
+}
+
+/**
+ * The stage name to show for a species. Trees use the names in STAGES;
+ * flowers have their own names for the last four stages.
+ */
+export function stageNameFor(speciesId: string, growthDays: number): string {
+  const { index, name } = stageFor(growthDays);
+  const flower = SPECIES.find((s) => s.id === speciesId)?.kind === "flower";
+  const late = index - (STAGES.length - FLOWER_LATE_STAGE_NAMES.length);
+  return flower && late >= 0 ? FLOWER_LATE_STAGE_NAMES[late] : name;
 }
 
 /** A species id, chosen by `random` (a function like Math.random). */

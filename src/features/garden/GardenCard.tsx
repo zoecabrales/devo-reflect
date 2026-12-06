@@ -2,7 +2,7 @@ import { useAppTheme } from "@/src/contexts/ThemeContext";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SPECIES } from "./gardenConstants";
-import { stageFor, statusLine } from "./gardenRules";
+import { stageFor, stageNameFor, statusLine } from "./gardenRules";
 import { PlantArt } from "./PlantArt";
 import { useGarden } from "./useGarden";
 
@@ -52,7 +52,7 @@ export function GardenCard() {
               {speciesName}
             </Text>
             <Text style={[styles.detail, { color: theme.textSecondary }]}>
-              {stage.name} · {plant.growthDays}{" "}
+              {stageNameFor(plant.species, plant.growthDays)} · {plant.growthDays}{" "}
               {plant.growthDays === 1 ? "day" : "days"} of growth
             </Text>
             <Text style={[styles.status, { color: theme.text }]}>
