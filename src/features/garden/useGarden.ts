@@ -11,7 +11,7 @@ import { onWatered } from "./wateredEvents";
  * focus and whenever the garden is watered.
  *   garden  — null when nothing is planted
  *   health  — null when nothing is planted
- *   loaded  — false until the first load finishes
+ *   loaded  — false until a load has succeeded
  *   replant — removes a dead garden
  */
 export function useGarden() {
@@ -24,9 +24,14 @@ export function useGarden() {
     if (!uid) return;
     setToday(dateKeyOf(Date.now()));
     loadGarden(uid)
-      .then(setGarden)
-      .catch((error) => console.warn("Failed to load the garden:", error))
-      .finally(() => setLoaded(true));
+      .then((loadedGarden) => {
+        setGarden(loadedGarden);
+        setLoaded(true);
+      })
+      // A failed load (offline) keeps what was shown before. If nothing has
+      // loaded yet the cards stay hidden, so a grown plant is never shown
+      // as an unplanted seed.
+      .catch((error) => console.warn("Failed to load the garden:", error));
   }, [uid]);
 
   useFocusEffect(reload);

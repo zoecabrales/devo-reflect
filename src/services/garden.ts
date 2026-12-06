@@ -66,20 +66,31 @@ export async function syncGarden(uid: string, today?: string): Promise<boolean> 
   if (dates.length === 0) return false;
 
   const ref = gardenDoc(uid);
-  const watered = await withTimeout<string[] | null>(
+  const saved = await withTimeout<{
+    watered: string[];
+    lastWateredOn: string;
+  } | null>(
     runTransaction(db, async (tx) => {
       const current = parseGarden((await tx.get(ref)).data());
       const result = waterAll(current, dates, Math.random);
       if (result.watered.length > 0 && result.garden) {
-        tx.set(ref, { ...result.garden, updatedAt: serverTimestamp() });
+        // merge: a later version may keep more fields in this document
+        tx.set(
+          ref,
+          { ...result.garden, updatedAt: serverTimestamp() },
+          { merge: true },
+        );
       }
-      return result.watered;
+      return {
+        watered: result.watered,
+        lastWateredOn: result.garden?.lastWateredOn ?? "",
+      };
     }),
     SAVE_TIMEOUT_MS,
     null,
   );
 
-  if (watered === null) {
+  if (saved === null) {
     // Offline or too slow: keep the dates for the next attempt
     const alreadyKept = !today || pending.includes(today);
     if (!alreadyKept) {
@@ -89,8 +100,11 @@ export async function syncGarden(uid: string, today?: string): Promise<boolean> 
   }
 
   await AsyncStorage.removeItem(pendingKey(uid));
-  if (today) syncedToday.set(uid, today);
-  return !!today && watered.includes(today);
+  // Skip Firestore for the rest of the day only once today is really
+  // watered. A dead garden is not, so it is checked again after replanting
+  // (here or on another device).
+  if (today && saved.lastWateredOn >= today) syncedToday.set(uid, today);
+  return !!today && saved.watered.includes(today);
 }
 
 /**
