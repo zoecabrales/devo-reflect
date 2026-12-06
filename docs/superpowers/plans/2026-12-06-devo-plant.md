@@ -1279,7 +1279,7 @@ and in `answer`, right after `recordPractice`:
 
 ```ts
 import { waterFromActivity } from "@/src/services/garden";
-import { useIsFocused } from "@react-navigation/native";
+import { useIsFocused } from "expo-router";
 import { useEffect } from "react";
 import { READ_SECONDS_TO_WATER } from "./gardenConstants";
 
