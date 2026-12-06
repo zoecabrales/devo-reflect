@@ -1,6 +1,6 @@
 import { emitWatered } from "@/src/features/garden/wateredEvents";
-import { POUCH_SIZE } from "@/src/features/garden/gardenConstants";
-import { waterAll, type Garden, type Plant } from "@/src/features/garden/gardenRules";
+import { parseGarden } from "@/src/features/garden/gardenParse";
+import { waterAll, type Garden } from "@/src/features/garden/gardenRules";
 import {
   clearPlants,
   collectSeed,
@@ -15,8 +15,8 @@ import {
   getDoc,
   runTransaction,
   serverTimestamp,
-  type DocumentData,
 } from "firebase/firestore";
+import { reportError } from "./errorReports";
 import { db } from "./firebase";
 
 // Firestore path: users/{uid}/garden/main
@@ -36,15 +36,6 @@ const SAVE_TIMEOUT_MS = 8000;
 
 /** The day each user was last synced, so repeat acts skip Firestore. */
 const syncedToday = new Map<string, string>();
-
-function parseGarden(data: DocumentData | undefined): Garden | null {
-  if (!data || typeof data.lastWateredOn !== "string") return null;
-  const plants = Array.isArray(data.plants) ? (data.plants as Plant[]) : [];
-  const pouch = Array.isArray(data.pouch)
-    ? data.pouch.filter((s): s is string => typeof s === "string").slice(0, POUCH_SIZE)
-    : [];
-  return { lastWateredOn: data.lastWateredOn, plants, pouch };
-}
 
 /** The user's garden, or null when nothing has been planted. */
 export async function loadGarden(uid: string): Promise<Garden | null> {
@@ -129,6 +120,7 @@ export async function waterFromActivity(uid: string): Promise<void> {
     if (await syncGarden(uid, dateKeyOf(Date.now()))) emitWatered();
   } catch (error) {
     console.warn("Garden not watered", error);
+    reportError(error);
   }
 }
 

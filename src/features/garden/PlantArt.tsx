@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { View } from "react-native";
 import Svg, { Circle, Ellipse, G, Line, Path, Polygon } from "react-native-svg";
 import { SPECIES, type Bloom, type Species } from "./gardenConstants";
 import type { Health } from "./gardenRules";
-import { PLANT_ART } from "./plantArtData";
+import { hasPlantArt, loadPlantArt, plantArt, type PlantArtData } from "./plantArtData";
 import { TracedPlant } from "./TracedPlant";
 
 // Draws one plant from its species, stage (0-7, see STAGES) and health, in
@@ -199,10 +200,40 @@ type PlantArtProps = {
   size?: number;
 };
 
+/**
+ * A species' traced artwork, downloading it the first time it is needed.
+ * undefined while it loads; null when the species has none or it could not
+ * be downloaded (offline before it was ever shown).
+ */
+function usePlantArt(species: string): PlantArtData | null | undefined {
+  const [, redraw] = useState(0);
+  const [failed, setFailed] = useState<string | null>(null);
+  const art = plantArt(species);
+  useEffect(() => {
+    if (art || !hasPlantArt(species)) return;
+    let live = true;
+    void loadPlantArt(species).then((got) => {
+      if (!live) return;
+      if (got) redraw((n) => n + 1);
+      else setFailed(species);
+    });
+    return () => {
+      live = false;
+    };
+  }, [species, art]);
+  if (art) return art;
+  return hasPlantArt(species) && failed !== species ? undefined : null;
+}
+
 /** One plant. Species with traced artwork sway; the rest use the drawn fallback. */
 export function PlantArt(props: PlantArtProps) {
-  const art = PLANT_ART[props.species];
+  const art = usePlantArt(props.species);
   if (art) return <TracedPlant art={art} {...props} />;
+  // Keep the space while the artwork downloads, so nothing jumps when it arrives
+  if (art === undefined) {
+    const size = props.size ?? 160;
+    return <View style={{ width: size, height: size }} />;
+  }
   return <DrawnPlant {...props} />;
 }
 
