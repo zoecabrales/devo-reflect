@@ -33,17 +33,48 @@ export type StageArt = {
 
 export type PlantArtData = { size: number; stages: StageArt[] };
 
+/** Every y in a list of shapes. Paths are "Mx yLx y...Z": every second number is a y. */
+function ysOf(shapes: Shape[]): number[] {
+  return shapes.flatMap(([, d]) =>
+    (d.match(/-?\d+(?:\.\d+)?/g) ?? []).filter((_, i) => i % 2 === 1).map(Number),
+  );
+}
+
+const heights = new WeakMap<StageArt, number>();
+
+/**
+ * How tall a stage of a plant stands above its soil as drawn, in art units.
+ * 0 for the seed or a species with no art.
+ */
+export function plantHeight(species: string, stage: number): number {
+  const st = PLANT_ART[species]?.stages[stage];
+  if (!st || stage === 0) return 0;
+  let height = heights.get(st);
+  if (height === undefined) {
+    const top = Math.min(st.base[1], ...ysOf(st.still), ...ysOf(st.sway));
+    height = st.scale * Math.max(1, st.base[1] - top);
+    heights.set(st, height);
+  }
+  return height;
+}
+
+/**
+ * How tall a stage stands as a share of the species fully grown: 0 for a
+ * seed, 1 at the last stage. `size` is for a plant drawn larger or smaller
+ * than its stage's drawing, as it is part-way through growing in the video.
+ */
+export function grownShare(species: string, stage: number, size = 1): number {
+  const full = plantHeight(species, (PLANT_ART[species]?.stages.length ?? 1) - 1);
+  return full ? (plantHeight(species, stage) * size) / full : 0;
+}
+
 const soilDepths = new WeakMap<StageArt, number>();
 
 /** How far below the foot of the plant its soil reaches, in art units. */
 export function soilDepth(st: StageArt): number {
   let depth = soilDepths.get(st);
   if (depth === undefined) {
-    // Paths are "Mx yLx y...Z": every second number is a y
-    const ys = st.soil.flatMap(([, d]) =>
-      (d.match(/-?\d+(?:\.\d+)?/g) ?? []).filter((_, i) => i % 2 === 1).map(Number),
-    );
-    depth = Math.max(0, Math.max(st.base[1], ...ys) - st.base[1]);
+    depth = Math.max(0, Math.max(st.base[1], ...ysOf(st.soil)) - st.base[1]);
     soilDepths.set(st, depth);
   }
   return depth;

@@ -15,18 +15,41 @@ export const SMALL_PIECE = 3200;
 export const LOSE = 2;
 export const LOSE_OUT_OF = 5;
 
-/** How small the mound of soil is under a fully grown plant, against the seed's. */
-const SOIL_SMALLEST = 0.5;
-const LAST_STAGE = 7;
+/**
+ * How large the mound of soil is under each species once it is fully grown,
+ * against the mound under its seed. The mound is the same real patch of
+ * ground throughout, so the bigger the real plant, the smaller its mound
+ * looks beside it: a cedar towers over its mound, a tuft of hyssop barely
+ * outgrows it.
+ */
+const SOIL_WHEN_GROWN: Record<string, number> = {
+  cedar: 0.4,
+  palm: 0.45,
+  fig: 0.5,
+  olive: 0.5,
+  almond: 0.55,
+  pomegranate: 0.62,
+  mustard: 0.7,
+  sunflower: 0.75,
+  rose: 0.8,
+  lily: 0.88,
+  hyssop: 0.9,
+  wheat: 0.9,
+};
+/** For a species not listed above. */
+const SOIL_WHEN_GROWN_DEFAULT = 0.7;
 
 /**
- * How large to draw the soil in a shared picture or video, `stages` stages into
- * the plant's growth (it may be part-way through one). The same mound under
- * every stage makes a full tree look like a shrub; a smaller one gives it scale.
+ * How large to draw the mound of soil under a plant. `grown` is how tall the
+ * plant stands now as a share of its full-grown height (0 for a seed, 1 when
+ * fully grown), so the mound shrinks in step with the plant actually getting
+ * taller, not with the stage number. A young plant is still small beside its
+ * mound, so most of the shrinking comes late.
  */
-export function soilSize(stages: number): number {
-  const grown = Math.min(1, Math.max(0, stages / LAST_STAGE));
-  return 1 - (1 - SOIL_SMALLEST) * grown;
+export function soilSize(species: string, grown: number): number {
+  const share = Math.min(1, Math.max(0, grown)) ** 1.5;
+  const smallest = SOIL_WHEN_GROWN[species] ?? SOIL_WHEN_GROWN_DEFAULT;
+  return 1 - (1 - smallest) * share;
 }
 
 /** One full sway, in milliseconds. */

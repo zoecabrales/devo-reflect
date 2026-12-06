@@ -12,7 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import type { Health } from "./gardenRules";
-import { type PlantArtData, type Shape, soilDepth } from "./plantArtData";
+import { grownShare, type PlantArtData, type Shape, soilDepth } from "./plantArtData";
 import { foliageColour, woodColour } from "./plantColours";
 import {
   CROWN_SWING,
@@ -124,11 +124,14 @@ const WOOD: Record<Health, (fill: string) => string> = {
 
 export function TracedPlant({
   art,
+  species,
   stage,
   health,
   size = 160,
 }: {
   art: PlantArtData;
+  /** The species id the art belongs to; it decides how small the mound gets. */
+  species: string;
   stage: number;
   health: Health;
   size?: number;
@@ -146,7 +149,7 @@ export function TracedPlant({
     ];
   }, [st, health]);
   const k = size / art.size;
-  const mound = soilSize(index);
+  const mound = soilSize(species, grownShare(species, index));
   const sunk = { transform: [{ translateY: soilDepth(st) * (1 - mound) * k }] };
   const soil = (
     <View

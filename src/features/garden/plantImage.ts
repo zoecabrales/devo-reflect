@@ -9,7 +9,7 @@ import {
   UI_FONT,
 } from "@/src/features/shareImage/verseImage";
 import { type Health, stageFor } from "./gardenRules";
-import { PLANT_ART, type Shape, soilDepth, type StageArt } from "./plantArtData";
+import { grownShare, PLANT_ART, type Shape, soilDepth, type StageArt } from "./plantArtData";
 import { foliageColour, woodColour } from "./plantColours";
 import {
   DROOP,
@@ -130,25 +130,6 @@ function fillUnfurling(
   }
 }
 
-/**
- * How tall a stage of a plant stands above its soil as drawn, in art units.
- * 0 for the seed or a species with no art.
- */
-const heights = new WeakMap<StageArt, number>();
-export function plantHeight(species: string, stage: number): number {
-  const st = PLANT_ART[species]?.stages[stage];
-  if (!st || stage === 0) return 0;
-  let height = heights.get(st);
-  if (height === undefined) {
-    const tops = [...st.still, ...st.sway].flatMap(([, d]) =>
-      polygonsOf(d).map((poly) => Math.min(...poly.map((p) => p[1]))),
-    );
-    height = st.scale * Math.max(1, st.base[1] - Math.min(st.base[1], ...tops));
-    heights.set(st, height);
-  }
-  return height;
-}
-
 export interface DrawPlantOptions {
   /** Milliseconds into the sway; leave out for a plant standing still. */
   swayMs?: number;
@@ -233,7 +214,7 @@ export async function renderPlantImage(plant: SharedPlant, format: ImageFormat):
   const top = story ? 300 : 40;
   const stage = stageFor(plant.growthDays).index;
   drawPlant(ctx, plant.species, stage, plant.health, (w - box) / 2, top, box, {
-    soilSize: soilSize(stage),
+    soilSize: soilSize(plant.species, grownShare(plant.species, stage)),
   });
 
   const { title, detail } = plantShareLines(plant);

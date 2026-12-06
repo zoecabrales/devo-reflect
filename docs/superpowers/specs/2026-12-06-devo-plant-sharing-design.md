@@ -27,9 +27,13 @@ want a plant of their own, so the sheet now leads with a short video.
   height the one before reached to the height the next begins at, its leaves,
   flowers and fruit open one by one from the bottom up, and the drawing before
   stays underneath until they cover it. The sprout comes up out of the seed.
-- The mound of soil shrinks as the plant grows, down to half size under a
-  fully grown plant, so a tree reads as a tree and not a shrub. The share
-  picture and the plant in the app use the same smaller mound.
+- The mound of soil is the same real patch of ground throughout, so it is
+  drawn smaller as the plant gets taller, and smaller under species that
+  really grow big: 40% of the seed's mound under a full cedar, 50% under a
+  fig or olive, 90% under hyssop or wheat (`SOIL_WHEN_GROWN` in
+  `plantPose.ts`). It follows the plant's drawn height, not the stage number,
+  so it shrinks smoothly in the video. The share picture and the plant in the
+  app use the same sizes.
 - Made in the browser from the traced art, frame by frame, with the browser's
   own video encoder (WebCodecs) and the `mediabunny` library (MPL-2.0) to
   write the file. The library is loaded only when the sheet needs it.

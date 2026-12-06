@@ -97,14 +97,27 @@ describe("plantImageFileName", () => {
 });
 
 describe("soilSize", () => {
-  it("is full size under a seed and half under a fully grown plant", () => {
-    expect(soilSize(0)).toBe(1);
-    expect(soilSize(7)).toBe(0.5);
+  it("is full size under a seed of any species", () => {
+    for (const id of ["cedar", "fig", "wheat", "unknown"]) expect(soilSize(id, 0)).toBe(1);
   });
 
-  it("shrinks steadily and stays within its limits", () => {
-    expect(soilSize(3.5)).toBeCloseTo(0.75);
-    expect(soilSize(-2)).toBe(1);
-    expect(soilSize(40)).toBe(0.5);
+  it("shrinks more under a big tree than under a small plant", () => {
+    expect(soilSize("cedar", 1)).toBe(0.4);
+    expect(soilSize("fig", 1)).toBe(0.5);
+    expect(soilSize("hyssop", 1)).toBe(0.9);
+    expect(soilSize("cedar", 1)).toBeLessThan(soilSize("pomegranate", 1));
+    expect(soilSize("pomegranate", 1)).toBeLessThan(soilSize("lily", 1));
+  });
+
+  it("follows how tall the plant has grown, mostly late", () => {
+    const sizes = [0, 0.25, 0.5, 0.75, 1].map((g) => soilSize("fig", g));
+    for (let i = 1; i < sizes.length; i++) expect(sizes[i]).toBeLessThan(sizes[i - 1]);
+    expect(1 - sizes[2]).toBeLessThan(sizes[2] - sizes[4]); // less lost by half height than after it
+  });
+
+  it("stays within its limits and has a middle value for a new species", () => {
+    expect(soilSize("fig", -1)).toBe(1);
+    expect(soilSize("fig", 3)).toBe(0.5);
+    expect(soilSize("unknown", 1)).toBe(0.7);
   });
 });

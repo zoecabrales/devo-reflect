@@ -10,7 +10,8 @@ import {
 } from "@/src/features/shareImage/verseImage";
 import { STAGES } from "./gardenConstants";
 import { stageNameFor } from "./gardenRules";
-import { drawPlant, plantHeight } from "./plantImage";
+import { grownShare, plantHeight } from "./plantArtData";
+import { drawPlant } from "./plantImage";
 import { soilSize } from "./plantPose";
 import { plantShareLines, type SharedPlant } from "./plantShare";
 import { VIDEO_FPS, videoMomentAt, videoPlan } from "./plantVideoPlan";
@@ -103,8 +104,8 @@ function drawFrame(
   const health = final ? plant.health : "healthy";
   const swayMs = t * 1000;
   const size = growthSize(plant.species, m.stage, plan.stage, m.within);
-  // The mound shrinks as the plant grows, as if stepping back to take in a tree
-  const mound = soilSize(m.stage === 0 ? 0 : m.stage - 1 + m.within);
+  // The mound shrinks as the plant gets taller, as if stepping back to take it in
+  const mound = soilSize(plant.species, grownShare(plant.species, m.stage, size));
   if (m.from !== null) {
     // The stage before stays under the opening leaves, growing along, then fades away
     // (the seed does not grow: the sprout comes up out of it)
