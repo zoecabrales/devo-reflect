@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import Svg, { Circle, Ellipse, G, Line, Path, Polygon } from "react-native-svg";
 import { SPECIES, type Bloom, type Species } from "./gardenConstants";
 import type { Health } from "./gardenRules";
+import { PLANT_ART } from "./plantArtData";
+import { TracedPlant } from "./TracedPlant";
 
 // Draws one plant from its species, stage (0-7, see STAGES) and health, in
 // a 200 × 200 box with the soil at the bottom.
@@ -189,18 +191,22 @@ function bloomHead(
   );
 }
 
-export function PlantArt({
-  species,
-  stage,
-  health,
-  size = 160,
-}: {
+type PlantArtProps = {
   /** A species id from SPECIES; unknown ids draw as the first species. */
   species: string;
   stage: number;
   health: Health;
   size?: number;
-}) {
+};
+
+/** One plant. Species with traced artwork sway; the rest use the drawn fallback. */
+export function PlantArt(props: PlantArtProps) {
+  const art = PLANT_ART[props.species];
+  if (art) return <TracedPlant art={art} {...props} />;
+  return <DrawnPlant {...props} />;
+}
+
+function DrawnPlant({ species, stage, health, size = 160 }: PlantArtProps) {
   const sp: Species = SPECIES.find((s) => s.id === species) ?? SPECIES[0];
   const st = Math.max(0, Math.min(7, Math.round(stage)));
   const dead = health === "dead";
