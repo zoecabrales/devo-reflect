@@ -29,6 +29,7 @@ import {
     syncVerseMarks,
 } from "@/src/services/verseMarks";
 import { auth } from "@/src/services/firebase";
+import { withTimeout } from "@/src/utils/withTimeout";
 import {
   ShareImageSheet,
   ShareImageTarget,
@@ -109,6 +110,9 @@ const CONTEXT_SPAN = 3;
 
 /** Two taps on a verse within this many ms open the verse panel. */
 const DOUBLE_TAP_MS = 260;
+
+/** How long opening a chapter waits for the Firestore bookmark list. */
+const BOOKMARKS_WAIT_MS = 2500;
 /** From this width the reader's header has room for the text button. */
 const TEXT_BUTTON_MIN_WIDTH = 600;
 
@@ -379,7 +383,10 @@ export default function BibleBrowser() {
             fetchChapter(b.id, ch, v.id),
           ),
           loadHighlights(),
-          loadBookmarks(uid),
+          // Bookmarks come from Firestore. The chapter text is on the device,
+          // so offline (or on a slow connection) don't wait for them: show
+          // the chapter without bookmark marks after 2.5 s.
+          withTimeout(loadBookmarks(uid), BOOKMARKS_WAIT_MS, []),
           loadUnderlines(),
         ]);
       if (request !== latestChapter.current) return;

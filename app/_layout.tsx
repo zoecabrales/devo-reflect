@@ -1,7 +1,9 @@
 import { AppAlertHost } from "@/src/components/AppAlert";
 import { ErrorScreen } from "@/src/components/ErrorScreen";
+import { OfflineBanner } from "@/src/components/OfflineBanner";
 import { ThemeProvider } from "@/src/contexts/ThemeContext";
 import { reportError, watchForErrors } from "@/src/services/errorReports";
+import { registerAppServiceWorker } from "@/src/services/offline";
 import { hideSplashOnce } from "@/src/utils/splashGuard";
 import { Oswald_700Bold, useFonts } from "@expo-google-fonts/oswald";
 import { Stack } from "expo-router";
@@ -26,6 +28,9 @@ export function ErrorBoundary(props: { error: Error; retry: () => Promise<void> 
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({ Oswald_700Bold });
 
+  // Web: save the app for offline use (no-op on iOS / Android)
+  useEffect(() => registerAppServiceWorker(), []);
+
   // Do NOT hide the native splash here — hiding is delegated to the first
   // auth-aware component that mounts (SplashScreen.tsx or (tabs)/_layout.tsx)
   // so that a restored navigation state never flashes the dashboard.
@@ -40,6 +45,7 @@ export default function RootLayout() {
         <Stack.Screen name="guest-public" />
       </Stack>
       <AppAlertHost />
+      <OfflineBanner />
     </ThemeProvider>
   );
 }

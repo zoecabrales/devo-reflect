@@ -38,6 +38,13 @@ compatible with existing data (new fields optional, never rename or retype in pl
 - `npm run test:rules`: needs the Firestore emulator, run when rules or indexes change
 - `npx expo export --platform web`: the production build. Run it before proposing a release.
 
+## Offline (web)
+
+The web build saves itself for offline Bible reading via `public/sw.js` and
+`scripts/build-precache-manifest.js` (run by `vercel.json`'s build command). Do not
+remove the manifest step or the `__BUILD_VERSION__` stamp, or deploys will stop
+refreshing the saved copy. Details and rollback: `docs/offline-mode.md`.
+
 ## Conventions
 
 - Imports use the `@/` alias for the repo root.
