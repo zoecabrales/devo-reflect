@@ -10,6 +10,7 @@ import {
     loadReadingPosition,
     ReadingPosition,
 } from "@/src/services/bible";
+import { GardenMini } from "@/src/features/garden/GardenMini";
 import { DesktopHome } from "@/src/features/home/DesktopHome";
 import { BRETHREN_ENABLED } from "@/src/constants/features";
 import { SharedVersesCard } from "@/src/features/connections/SharedVersesCard";
@@ -698,6 +699,11 @@ export default function Home() {
           <Text style={[styles.dateText, { color: theme.textSecondary }]}>
             {getFormattedDate()}
           </Text>
+        </View>
+
+        {/* Devo plant */}
+        <View style={{ marginBottom: 16 }}>
+          <GardenMini />
         </View>
 
         {/* Verse of the Day */}
