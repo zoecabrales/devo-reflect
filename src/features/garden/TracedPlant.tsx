@@ -14,6 +14,7 @@ import Svg, { Path } from "react-native-svg";
 import type { Health } from "./gardenRules";
 import type { PlantArtData, Shape } from "./plantArtData";
 import { foliageColour, woodColour } from "./plantColours";
+import { DROOP, HANG, LEAN, LOSE, LOSE_OUT_OF, SMALL_PIECE } from "./plantPose";
 import { droopShapes, type FallingPiece, fallingPieces, thinShapes } from "./plantWilt";
 
 // Draws a traced plant in three layers so it can move like a plant:
@@ -27,17 +28,6 @@ import { droopShapes, type FallingPiece, fallingPieces, thinShapes } from "./pla
 const SWAY_MS = 5200;
 /** How much of the full sway is left at each health. */
 const LIVELINESS: Record<Health, number> = { healthy: 1, thirsty: 0.6, wilting: 0.3, dead: 0 };
-/** How far the whole plant leans, in degrees. */
-const LEAN: Record<Health, number> = { healthy: 0, thirsty: 2, wilting: 6, dead: 10 };
-/** How much further the foliage hangs over, in degrees. */
-const DROOP: Record<Health, number> = { healthy: 0, thirsty: 3, wilting: 8, dead: 12 };
-/** How far the foliage hangs (see droopShapes). */
-const HANG: Record<Health, number> = { healthy: 0, thirsty: 0.28, wilting: 0.5, dead: 0 };
-/** Pieces smaller than this (in art units squared) can fall off a wilting plant. */
-const SMALL_PIECE = 3200;
-/** Which small pieces a wilting plant loses: this many out of every so many. */
-const LOSE = 2;
-const LOSE_OUT_OF = 5;
 /** How many lost pieces are shown falling, and the smallest worth showing. */
 const FALLERS = 4;
 const FALLER_MIN = 150;
