@@ -6,6 +6,7 @@ import {
   loadBookmarks,
 } from "@/src/services/bookmarks";
 import { auth } from "@/src/services/firebase";
+import { waterFromActivity } from "@/src/services/garden";
 import {
   addMemoryVerse,
   ClozeToken,
@@ -119,6 +120,7 @@ export default function MemoryVerses() {
     const v = verses.find((x) => x.id === queue[index]);
     if (!v) return;
     const updated = await recordPractice(uid, v, correct);
+    waterFromActivity(uid);
     setVerses((prev) => prev.map((x) => (x.id === v.id ? updated : x)));
     if (correct) setCorrectCount((n) => n + 1);
     setIndex((i) => i + 1);

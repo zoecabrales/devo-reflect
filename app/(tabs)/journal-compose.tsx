@@ -1,6 +1,7 @@
 import { showAlert } from "@/src/components";
 import { useAppTheme } from "@/src/contexts/ThemeContext";
 import { auth } from "@/src/services/firebase";
+import { waterFromActivity } from "@/src/services/garden";
 import {
   addEntry,
   JournalEntry,
@@ -163,6 +164,7 @@ export default function JournalCompose() {
         await updateEntry(uid, id, changes);
       } else {
         await addEntry(uid, draft);
+        waterFromActivity(uid);
       }
       router.replace("/(tabs)/journal");
     } catch (err) {
