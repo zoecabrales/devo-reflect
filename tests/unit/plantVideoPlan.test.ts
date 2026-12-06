@@ -25,7 +25,7 @@ describe("videoMomentAt", () => {
 
   it("starts on the seed at day 1", () => {
     expect(videoMomentAt(plan, 0)).toEqual({
-      stage: 0, from: null, pop: 1, day: 1, name: 0, invite: 0,
+      stage: 0, from: null, old: 0, pop: 1, within: 1, day: 1, name: 0, invite: 0,
     });
   });
 
@@ -51,7 +51,22 @@ describe("videoMomentAt", () => {
     expect(m.stage).toBe(5); // Tree
     expect(m.day).toBe(60);
     expect(m.from).toBe(4);
+    expect(m.old).toBe(1);
     expect(m.pop).toBeLessThan(1);
+    expect(m.within).toBeCloseTo(0, 1);
+  });
+
+  it("grows steadily through a stage and has stopped by today", () => {
+    const half = videoMomentAt(plan, plan.growAt + plan.perStage * 2.8);
+    expect(half.stage).toBe(3);
+    expect(half.within).toBeCloseTo(0.8);
+    expect(half.from).toBeNull();
+    expect(half.old).toBe(0);
+    const fading = videoMomentAt(plan, plan.growAt + plan.perStage * 2.6);
+    expect(fading.from).toBe(2);
+    expect(fading.old).toBeGreaterThan(0);
+    expect(fading.old).toBeLessThan(1);
+    expect(videoMomentAt(plan, plan.todayAt).within).toBe(1);
   });
 
   it("names the plant once it is fully grown, then swaps to the invitation", () => {
@@ -63,7 +78,7 @@ describe("videoMomentAt", () => {
 
   it("holds a seed still and counts its real days", () => {
     const seed = videoPlan(2);
-    expect(videoMomentAt(seed, 0.5)).toMatchObject({ stage: 0, from: null, pop: 1, day: 2 });
+    expect(videoMomentAt(seed, 0.5)).toMatchObject({ stage: 0, from: null, old: 0, pop: 1, day: 2 });
     expect(videoMomentAt(videoPlan(0), 0.5).day).toBe(0);
   });
 });

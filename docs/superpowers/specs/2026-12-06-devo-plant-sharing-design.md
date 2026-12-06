@@ -23,6 +23,10 @@ want a plant of their own, so the sheet now leads with a short video.
   while the day counter runs up to the real number, then the plant as it is
   today with its name, then "Grown by reading and reflecting each day. Grow
   your own." A younger plant gets a shorter video.
+- The plant never stops growing: each stage's drawing is scaled up from the
+  height the one before reached to the height the next begins at, its leaves,
+  flowers and fruit open one by one from the bottom up, and the drawing before
+  stays underneath until they cover it. The sprout comes up out of the seed.
 - Made in the browser from the traced art, frame by frame, with the browser's
   own video encoder (WebCodecs) and the `mediabunny` library (MPL-2.0) to
   write the file. The library is loaded only when the sheet needs it.

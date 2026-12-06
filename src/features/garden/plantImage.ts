@@ -59,6 +59,87 @@ function foliageOf(st: StageArt, health: Health): Shape[] {
   return foliage;
 }
 
+type Piece = { fill: string; path: Path2D; centre: [number, number]; rank: number };
+
+/** Each leaf, flower or fruit of a list of shapes on its own, for unfurling one by one. */
+const pieceCache = new WeakMap<Shape[], Piece[]>();
+
+/** The corner points of every polygon in a path written as "Mx yLx y...Z". */
+function polygonsOf(d: string): number[][][] {
+  return d
+    .split("M")
+    .filter(Boolean)
+    .map((part) => part.replace("Z", "").split("L").map((pair) => pair.trim().split(" ").map(Number)));
+}
+
+function piecesOf(shapes: Shape[]): Piece[] {
+  let pieces = pieceCache.get(shapes);
+  if (pieces) return pieces;
+  pieces = [];
+  for (const [fill, d] of shapes)
+    for (const poly of polygonsOf(d)) {
+      const xs = poly.map((p) => p[0]);
+      const ys = poly.map((p) => p[1]);
+      const centre: [number, number] = [
+        (Math.min(...xs) + Math.max(...xs)) / 2,
+        (Math.min(...ys) + Math.max(...ys)) / 2,
+      ];
+      const path = new Path2D("M" + poly.map(([x, y]) => `${x} ${y}`).join("L") + "Z");
+      pieces.push({ fill, path, centre, rank: 0 });
+    }
+  // Rank 0 is the lowest piece and 1 the highest: a plant fills out from the bottom up
+  const lowest = Math.max(...pieces.map((p) => p.centre[1]));
+  const highest = Math.min(...pieces.map((p) => p.centre[1]));
+  for (const p of pieces) p.rank = (lowest - p.centre[1]) / Math.max(1, lowest - highest);
+  pieceCache.set(shapes, pieces);
+  return pieces;
+}
+
+/** How long the last pieces wait, and how long each takes to open, as shares of the unfurling. */
+const UNFURL_WAIT = 0.6;
+const UNFURL_OPEN = 0.4;
+
+/** Draws foliage part-way through unfurling: each piece opens from its own middle, lowest first. */
+function fillUnfurling(
+  ctx: CanvasRenderingContext2D,
+  shapes: Shape[],
+  colour: (fill: string) => string,
+  unfurl: number,
+) {
+  ctx.lineWidth = 0.8;
+  for (const { fill, path, centre, rank } of piecesOf(shapes)) {
+    const open = Math.min(1, (unfurl - rank * UNFURL_WAIT) / UNFURL_OPEN);
+    if (open <= 0) continue;
+    // Opens a touch too far, then settles
+    const size = 1 + 2.4 * (open - 1) ** 3 + 1.4 * (open - 1) ** 2;
+    ctx.save();
+    around(ctx, centre, (1 - open) * -25, size);
+    ctx.fillStyle = ctx.strokeStyle = colour(fill);
+    ctx.fill(path);
+    ctx.stroke(path);
+    ctx.restore();
+  }
+}
+
+/**
+ * How tall a stage of a plant stands above its soil as drawn, in art units.
+ * 0 for the seed or a species with no art.
+ */
+const heights = new WeakMap<StageArt, number>();
+export function plantHeight(species: string, stage: number): number {
+  const st = PLANT_ART[species]?.stages[stage];
+  if (!st || stage === 0) return 0;
+  let height = heights.get(st);
+  if (height === undefined) {
+    const tops = [...st.still, ...st.sway].flatMap(([, d]) =>
+      polygonsOf(d).map((poly) => Math.min(...poly.map((p) => p[1]))),
+    );
+    height = st.scale * Math.max(1, st.base[1] - Math.min(st.base[1], ...tops));
+    heights.set(st, height);
+  }
+  return height;
+}
+
 export interface DrawPlantOptions {
   /** Milliseconds into the sway; leave out for a plant standing still. */
   swayMs?: number;
@@ -68,6 +149,8 @@ export interface DrawPlantOptions {
   grow?: number;
   /** Set to false to leave the soil out. */
   soil?: boolean;
+  /** 0 to 1: how far the leaves, flowers and fruit have opened. Leave out for all open. */
+  unfurl?: number;
 }
 
 /**
@@ -82,7 +165,7 @@ export function drawPlant(
   x: number,
   y: number,
   box: number,
-  { swayMs, alpha = 1, grow = 1, soil = true }: DrawPlantOptions = {},
+  { swayMs, alpha = 1, grow = 1, soil = true, unfurl = 1 }: DrawPlantOptions = {},
 ): boolean {
   const art = PLANT_ART[species];
   if (!art) return false;
@@ -101,7 +184,9 @@ export function drawPlant(
     around(ctx, st.base, LEAN[health] + sway.plant, st.scale * grow);
     fillShapes(ctx, st.still, (f) => woodColour(f, health));
     around(ctx, st.crown, DROOP[health] + sway.crown);
-    fillShapes(ctx, foliageOf(st, health), (f) => foliageColour(f, health));
+    const colour = (f: string) => foliageColour(f, health);
+    if (unfurl < 1) fillUnfurling(ctx, foliageOf(st, health), colour, unfurl);
+    else fillShapes(ctx, foliageOf(st, health), colour);
   }
   ctx.restore();
   return true;

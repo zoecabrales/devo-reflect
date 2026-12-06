@@ -10,7 +10,7 @@ import {
 } from "@/src/features/shareImage/verseImage";
 import { STAGES } from "./gardenConstants";
 import { stageNameFor } from "./gardenRules";
-import { drawPlant } from "./plantImage";
+import { drawPlant, plantHeight } from "./plantImage";
 import { plantShareLines, type SharedPlant } from "./plantShare";
 import { VIDEO_FPS, videoMomentAt, videoPlan } from "./plantVideoPlan";
 
@@ -34,8 +34,28 @@ export async function canMakePlantVideo(): Promise<boolean> {
   }
 }
 
-/** Overshoots a little and settles, like something springing up. */
-const spring = (p: number) => 1 + 2.4 * (p - 1) ** 3 + 1.4 * (p - 1) ** 2;
+/** The share of a stage during which its leaves, flowers and fruit open. */
+const UNFURL_SHARE = 0.75;
+/** How small a sprout is when it first breaks the soil, against its drawn size. */
+const EMERGE = 0.12;
+
+/**
+ * How much larger or smaller than drawn a stage is shown, `within` of the way
+ * through it. The plant never stops growing: each drawing starts at the
+ * height the one before ended at (halfway between the two as drawn) and ends
+ * where the next begins, so one hands over to the next at the same height.
+ * The stage the plant has reached today stops at its drawn size.
+ */
+function growthSize(species: string, stage: number, last: number, within: number): number {
+  const drawn = plantHeight(species, stage);
+  if (!drawn) return 1;
+  const before = plantHeight(species, stage - 1);
+  const start = before ? (before + drawn) / 2 : drawn * EMERGE;
+  const end = stage < last ? (drawn + plantHeight(species, stage + 1)) / 2 : drawn;
+  // The last stage eases to a stop instead of halting
+  const p = stage < last ? within : 1 - (1 - within) ** 2;
+  return (start + (end - start) * p) / drawn;
+}
 
 function drawFrame(
   ctx: CanvasRenderingContext2D,
@@ -81,17 +101,23 @@ function drawFrame(
   const final = m.stage === plan.stage;
   const health = final ? plant.health : "healthy";
   const swayMs = t * 1000;
+  const size = growthSize(plant.species, m.stage, plan.stage, m.within);
   if (m.from !== null) {
+    // The stage before stays under the opening leaves, growing along, then fades away
+    // (the seed does not grow: the sprout comes up out of it)
+    const grown = m.from === 0 ? 1 : size / growthSize(plant.species, m.stage, plan.stage, 0);
     drawPlant(ctx, plant.species, m.from, "healthy", x, BOX_TOP, BOX, {
       swayMs,
-      alpha: 1 - m.pop,
+      alpha: m.old,
+      grow: growthSize(plant.species, m.from, plan.stage, 1) * grown,
     });
   }
   drawPlant(ctx, plant.species, m.stage, health, x, BOX_TOP, BOX, {
     swayMs,
     alpha: m.pop,
-    grow: m.from === null ? 1 : 0.8 + 0.2 * spring(m.pop),
+    grow: size,
     soil: m.from === null,
+    unfurl: m.within / UNFURL_SHARE,
   });
 
   // Under the plant: its name, then the invitation
