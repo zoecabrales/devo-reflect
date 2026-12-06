@@ -6,6 +6,8 @@ from pathlib import Path
 HERE = Path(__file__).parent
 SIZE = 512
 # how tall the plant is drawn at each stage, as a share of the room above the soil
+SOIL = "#432F24"
+MOUND_MIN = 64  # a row of earth at least this wide is mound, not trunk
 SEED_SCALE = 0.42  # every plant starts from the same seed picture
 TARGET = [None, 0.30, 0.40, 0.52, 0.64, 0.78, 0.92, 1.0]
 NUM = re.compile(r"-?\d+(?:\.\d+)?")
@@ -54,11 +56,57 @@ def woody(fill):
     return 8 <= h <= 48 and s < 0.62 and v < 0.7  # brown bark
 
 
-def is_soil(p):
+def is_earth(p):
+    """A dark earth-coloured shape that reaches the bottom of the picture: the mound,
+    sometimes in one piece with the trunk standing on it."""
     h, s, v = hsv(p["fill"])
     x0, y0, x1, y1 = bbox([p])
-    dark_earth = v < 0.42 and (s < 0.2 or h <= 50 or h >= 330)
-    return dark_earth and (y0 + y1) / 2 > 0.74 * SIZE and (x1 - x0) > 0.15 * SIZE
+    # the mound is not always drawn the same brown: under some plants it is dark olive or grey
+    earthy = h <= 50 or h >= 330 or s < 0.2
+    dark_earth = (v < 0.42 and (earthy or h <= 95)) or (v < 0.62 and earthy)
+    return dark_earth and y1 > 0.9 * SIZE and (x1 - x0) > 0.3 * SIZE
+
+
+def mound_top(earth):
+    """The row where the mound starts: going up from the bottom, the first row narrower than a mound."""
+    spans = {}
+    for p in earth:
+        for pts in p["subs"]:
+            for i, (x1, y1) in enumerate(pts):
+                x0, y0 = pts[i - 1]
+                for y in range(min(y0, y1), max(y0, y1) + 1):
+                    x = x0 if y1 == y0 else x0 + (x1 - x0) * (y - y0) / (y1 - y0)
+                    lo, hi = spans.get(y, (x, x))
+                    spans[y] = (min(lo, x, x1 if y1 == y0 else x), max(hi, x, x1 if y1 == y0 else x))
+    y = max(spans)
+    while y - 1 in spans and spans[y - 1][1] - spans[y - 1][0] >= MOUND_MIN:
+        y -= 1
+    return y
+
+
+def split_soil(paths):
+    """(soil, plant, soil line). The soil gets the one soil colour. A trunk drawn in one piece with
+    the mound is cut off it at the soil line; specks lying on the mound are dropped."""
+    earth = [p for p in paths if is_earth(p)]
+    if not earth:
+        return [], paths, None
+    line = mound_top(earth)
+    soil = [dict(p, fill=SOIL) for p in clip(earth, line, below=True)]
+    plant = []
+    for p in paths:
+        if is_earth(p):
+            # what stands above the mound is trunk; a sliver a few rows high is only the mound's crest
+            for q in clip([p], line):
+                subs = [s for s in q["subs"] if max(y for _, y in s) - min(y for _, y in s) > 8]
+                if subs:
+                    plant.append({"fill": q["fill"], "subs": subs})
+        elif bbox([p])[1] <= line + 8:
+            plant.append(p)
+    return soil, plant, line
+
+
+def shift(paths, dx, dy):
+    return [{"fill": p["fill"], "subs": [[(x + dx, y + dy) for x, y in s] for s in p["subs"]]} for p in paths]
 
 
 def d_of(p):
@@ -76,8 +124,9 @@ def pack(paths):
     return out
 
 
-def clip_above(paths, cut):
-    """Keeps only the part of each shape above the line y = cut."""
+def clip(paths, cut, below=False):
+    """Keeps only the part of each shape above the line y = cut (or below it)."""
+    keep = (lambda y: y >= cut) if below else (lambda y: y <= cut)
     out = []
     for p in paths:
         subs = []
@@ -85,10 +134,10 @@ def clip_above(paths, cut):
             kept = []
             for i, (x1, y1) in enumerate(pts):
                 x0, y0 = pts[i - 1]
-                if (y0 <= cut) != (y1 <= cut):
+                if keep(y0) != keep(y1):
                     t = (cut - y0) / (y1 - y0)
                     kept.append((round(x0 + (x1 - x0) * t), cut))
-                if y1 <= cut:
+                if keep(y1):
                     kept.append((x1, y1))
             if len(kept) >= 3:
                 subs.append(kept)
@@ -97,32 +146,35 @@ def clip_above(paths, cut):
     return out
 
 
-def build_bare(svg, soil_top, living_height, living_scale):
-    """The leafless plant: everything above the soil line, sized like the living plant."""
-    plant = clip_above(parse(svg), round(soil_top + 4))
-    pb = bbox(plant)
+def foot(plant, soil, line):
+    """Where a plant meets its soil, and how tall it stands above that."""
+    sb, pb = bbox(soil), bbox(plant)
+    mid = round((sb[0] + sb[2]) / 2)
     if not pb:
+        return mid, line, 1
+    low = [x for p in plant for s in p["subs"] for x, y in s if line - 8 <= y <= line + 2]
+    px = round((min(low) + max(low)) / 2) if low else mid
+    if abs(px - mid) > 0.04 * SIZE:
+        px = mid  # foliage hanging over the mound pulled it off the stem
+    return px, line, max(1, line - pb[1])
+
+
+def build_bare(svg, base, living_height, living_scale):
+    """The leafless plant, moved to stand where the living plant stands and sized like it."""
+    soil, plant, line = split_soil(parse(svg))
+    if not soil or not plant:
         return None
-    low = [x for p in plant for s in p["subs"] for x, y in s if y >= pb[3] - 3]
-    base = [round(sum(low) / len(low)), pb[3]]
-    scale = round(living_scale * living_height / max(1, pb[3] - pb[1]), 3)
-    return {"base": base, "scale": scale, "shapes": pack(plant)}
+    bx, by, height = foot(plant, soil, line)
+    plant = shift(clip(plant, by), base[0] - bx, base[1] - by)
+    scale = round(living_scale * living_height / height, 3)
+    return {"base": list(base), "scale": scale, "shapes": pack(plant)}
 
 
 def build_stage(svg, stage, bare_svg=None):
-    paths = parse(svg)
-    soil = [p for p in paths if is_soil(p)]
-    plant = [p for p in paths if not is_soil(p)]
-    sb = bbox(soil) or (SIZE * 0.3, SIZE * 0.8, SIZE * 0.7, SIZE * 0.95)
-    pb = bbox(plant) or (SIZE / 2, sb[1], SIZE / 2, sb[1])
-    # where the plant meets the soil: the middle of its lowest slice
-    low = [x for p in plant for s in p["subs"] for x, y in s if y >= pb[3] - max(4, (pb[3] - pb[1]) * 0.05)]
-    px = round(sum(low) / len(low)) if low else SIZE // 2
-    mid = (sb[0] + sb[2]) / 2
-    if abs(px - mid) > 0.08 * SIZE:
-        px = round(mid)  # a stray shape pulled it off the mound
-    py = round(min(pb[3], sb[1] + (sb[3] - sb[1]) * 0.5))
-    height = max(1, py - pb[1])
+    soil, plant, line = split_soil(parse(svg))
+    if not soil:
+        raise SystemExit(f"stage {stage}: no soil mound found")
+    px, py, height = foot(plant, soil, line)
     scale = 1.0
     if stage == 0:
         scale = SEED_SCALE
@@ -142,7 +194,7 @@ def build_stage(svg, stage, bare_svg=None):
         crown = [px, py]  # a young green plant sways as one piece from the soil
     art = {"base": [px, py], "crown": crown, "scale": scale,
            "soil": pack(soil), "still": pack(still), "sway": pack(sway)}
-    bare = build_bare(bare_svg, sb[1], height, scale) if bare_svg else None
+    bare = build_bare(bare_svg, (px, py), height, scale) if bare_svg else None
     if bare:
         art["bare"] = bare
     return art

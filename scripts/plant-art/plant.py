@@ -1,6 +1,6 @@
 """Devo plant art workflow: one plant description in, eight stage SVGs out.
 
-usage: plant.py <id> "<plant name>" "<what it looks like>" "<what it bears when mature>" [--stages 6,2,3] [--seed N]
+usage: plant.py <id> "<plant name>" "<what it looks like>" "<what it bears when mature>" [--stages 6,2,3] [--seed N] [--dead "<what is left when it dies>"] [--scene N="<what stage N shows>" ...]
 
 Needs a ComfyUI with FLUX.2 Klein, birefnet background removal and the
 ComfyUI-ToSVG nodes (set COMFYUI_URL to point at it). For each growth stage:
@@ -169,14 +169,19 @@ def first_file(output):
     raise SystemExit("no file in output " + json.dumps(output)[:500])
 
 
-def make_bare(pid, s, seed):
-    """Draws stage s of a plant again with no leaves, flowers or fruit: what is left when it dies."""
+WOODY = "the bare trunk, branches and stems"
+
+
+def make_bare(pid, s, seed, left=WOODY):
+    """Draws stage s of a plant again with no leaves, flowers or fruit: what is left when it dies.
+    `left` says what remains, e.g. "the single bare trunk" for a palm."""
     out = HERE / "plants" / pid
     ref = upload(out / f"stage-{s}-raw.png", f"devo_{pid}_raw{s}.png")
     text = (
         "Edit the reference picture: the plant has died and is completely bare. Remove every leaf, flower, bud "
-        "and fruit. Keep only the bare trunk, branches and stems, in exactly the same shape, size and position, "
-        "and keep the same soil mound. " + STYLE
+        f"and fruit. Keep only {left}, in exactly the same shape, size and position as in the reference. "
+        "Do not add any branch, twig or stem that is not in the reference picture. "
+        "Keep the same soil mound. " + STYLE
     )
     outputs = run(graph(f"devo_plant/{pid}/stage-{s}-bare", seed + 200 + s, text, [ref]))
     fetch(first_file(outputs["save_raw"]), out / f"stage-{s}-bare-raw.png")
@@ -192,11 +197,17 @@ def main():
     ap.add_argument("bears")
     ap.add_argument("--stages", default="")
     ap.add_argument("--seed", type=int, default=7000)
+    ap.add_argument("--dead", default=WOODY, help="what is left when the plant dies, e.g. 'the single bare stalk'")
+    ap.add_argument("--scene", action="append", default=[], metavar="N=TEXT",
+                    help="say what stage N shows, for a plant the usual stage wording does not fit (may repeat)")
+    ap.add_argument("--own-shape", action="store_true",
+                    help="do not show the fully grown drawing when drawing the other stages; use when they come out too alike")
     ap.add_argument("--new-photos", action="store_true", help="retake the reference photos even if they exist")
     a = ap.parse_args()
 
     out = HERE / "plants" / a.id
     out.mkdir(parents=True, exist_ok=True)
+    scenes = {int(n): text for n, text in (x.split("=", 1) for x in a.scene)}
     wanted = [int(s) for s in a.stages.split(",")] if a.stages else list(range(len(STAGES)))
     order = [s for s in (MATURE,) if s in wanted] + [s for s in wanted if s != MATURE]
     if not STYLE_ANCHOR.exists():
@@ -209,7 +220,7 @@ def main():
 
     for s in order:
         t = time.time()
-        scene = STAGES[s].format(p=a.plant, bears=a.bears)
+        scene = scenes.get(s) or STAGES[s].format(p=a.plant, bears=a.bears)
         if s <= 1:
             # seed and sprout look alike for every plant: edit the shared anchor picture directly
             edit = (
@@ -232,9 +243,9 @@ def main():
                 "growth habit, proportions and leaf shapes exactly as in the photo. If several stems come out of the ground, "
             "keep them as separate stems; do not merge them into one trunk. Take the illustration style, the flat "
                 "shading without outlines and the soil mound from the second reference picture, but not its sprout. "
-                f"The picture shows {scene}. {STYLE}"
+                f"The picture shows {scene}. {a.look} {STYLE}"
             )
-            if mature_ref and s != MATURE:
+            if mature_ref and s != MATURE and not a.own_shape:
                 refs.append(mature_ref)
                 text += " Use the same colours as the third reference picture, which shows this plant fully grown."
             outputs = run(graph(f"devo_plant/{a.id}/stage-{s}", a.seed + 100 + s, text, refs))
@@ -244,7 +255,7 @@ def main():
         fetch(first_file(outputs["save_svg"]), out / f"stage-{s}.svg")
         print(f"stage {s} done in {time.time() - t:.0f}s, svg {(out / f'stage-{s}.svg').stat().st_size // 1024} KB", flush=True)
         if s > 0:
-            make_bare(a.id, s, a.seed)
+            make_bare(a.id, s, a.seed, a.dead)
         if s == MATURE:
             mature_ref = upload(out / f"stage-{s}-raw.png", f"devo_{a.id}_stage{MATURE}.png")
 
