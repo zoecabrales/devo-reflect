@@ -12,7 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import type { Health } from "./gardenRules";
-import type { PlantArtData, Shape } from "./plantArtData";
+import { type PlantArtData, type Shape, soilDepth } from "./plantArtData";
 import { foliageColour, woodColour } from "./plantColours";
 import {
   CROWN_SWING,
@@ -24,6 +24,7 @@ import {
   LOSE_OUT_OF,
   PLANT_SWING,
   SMALL_PIECE,
+  soilSize,
   SWAY_MS,
 } from "./plantPose";
 import { droopShapes, type FallingPiece, fallingPieces, thinShapes } from "./plantWilt";
@@ -35,6 +36,8 @@ import { droopShapes, type FallingPiece, fallingPieces, thinShapes } from "./pla
 // A wilting plant has also lost some leaves and flowers, and a few of them keep
 // drifting down to the soil. A dead plant is its
 // own bare trunk, branches or stem, with nothing on them.
+// The mound of soil is smaller under a bigger plant, so that a tree reads as
+// a tree; its bottom stays where it was and the plant comes down with its top.
 
 /** How many lost pieces are shown falling, and the smallest worth showing. */
 const FALLERS = 4;
@@ -143,6 +146,21 @@ export function TracedPlant({
     ];
   }, [st, health]);
   const k = size / art.size;
+  const mound = soilSize(index);
+  const sunk = { transform: [{ translateY: soilDepth(st) * (1 - mound) * k }] };
+  const soil = (
+    <View
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          transformOrigin: `${st.base[0] * k}px ${st.base[1] * k}px`,
+          transform: [{ scale: mound }],
+        },
+      ]}
+    >
+      <Layer shapes={st.soil} box={art.size} colour={asIs} />
+    </View>
+  );
   const reduced = useReducedMotion();
   const lively = reduced ? 0 : LIVELINESS[health];
   const lean = LEAN[health];
@@ -181,8 +199,8 @@ export function TracedPlant({
 
   if (bare) {
     return (
-      <View style={{ width: size, height: size }}>
-        <Layer shapes={st.soil} box={art.size} colour={asIs} />
+      <View style={[{ width: size, height: size }, sunk]}>
+        {soil}
         <View
           style={[
             StyleSheet.absoluteFill,
@@ -199,8 +217,8 @@ export function TracedPlant({
   }
 
   return (
-    <View style={{ width: size, height: size }}>
-      <Layer shapes={st.soil} box={art.size} colour={asIs} />
+    <View style={[{ width: size, height: size }, sunk]}>
+      {soil}
       <Animated.View
         style={[
           StyleSheet.absoluteFill,

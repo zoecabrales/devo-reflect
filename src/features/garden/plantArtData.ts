@@ -33,6 +33,22 @@ export type StageArt = {
 
 export type PlantArtData = { size: number; stages: StageArt[] };
 
+const soilDepths = new WeakMap<StageArt, number>();
+
+/** How far below the foot of the plant its soil reaches, in art units. */
+export function soilDepth(st: StageArt): number {
+  let depth = soilDepths.get(st);
+  if (depth === undefined) {
+    // Paths are "Mx yLx y...Z": every second number is a y
+    const ys = st.soil.flatMap(([, d]) =>
+      (d.match(/-?\d+(?:\.\d+)?/g) ?? []).filter((_, i) => i % 2 === 1).map(Number),
+    );
+    depth = Math.max(0, Math.max(st.base[1], ...ys) - st.base[1]);
+    soilDepths.set(st, depth);
+  }
+  return depth;
+}
+
 /**
  * Traced artwork by species id. Made by the plant art workflow (ComfyUI:
  * photo, flat redraw, trace to vector, split into layers).

@@ -9,7 +9,7 @@ import {
   UI_FONT,
 } from "@/src/features/shareImage/verseImage";
 import { type Health, stageFor } from "./gardenRules";
-import { PLANT_ART, type Shape, type StageArt } from "./plantArtData";
+import { PLANT_ART, type Shape, soilDepth, type StageArt } from "./plantArtData";
 import { foliageColour, woodColour } from "./plantColours";
 import {
   DROOP,
@@ -147,20 +147,6 @@ export function plantHeight(species: string, stage: number): number {
     heights.set(st, height);
   }
   return height;
-}
-
-/** How far below the foot of the plant its soil reaches, in art units. */
-const soilDepths = new WeakMap<StageArt, number>();
-function soilDepth(st: StageArt): number {
-  let depth = soilDepths.get(st);
-  if (depth === undefined) {
-    const bottoms = st.soil.flatMap(([, d]) =>
-      polygonsOf(d).map((poly) => Math.max(...poly.map((p) => p[1]))),
-    );
-    depth = Math.max(0, Math.max(st.base[1], ...bottoms) - st.base[1]);
-    soilDepths.set(st, depth);
-  }
-  return depth;
 }
 
 export interface DrawPlantOptions {

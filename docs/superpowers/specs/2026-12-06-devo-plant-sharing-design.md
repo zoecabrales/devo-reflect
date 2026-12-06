@@ -29,7 +29,7 @@ want a plant of their own, so the sheet now leads with a short video.
   stays underneath until they cover it. The sprout comes up out of the seed.
 - The mound of soil shrinks as the plant grows, down to half size under a
   fully grown plant, so a tree reads as a tree and not a shrub. The share
-  picture uses the same smaller mound. The plant in the app is unchanged.
+  picture and the plant in the app use the same smaller mound.
 - Made in the browser from the traced art, frame by frame, with the browser's
   own video encoder (WebCodecs) and the `mediabunny` library (MPL-2.0) to
   write the file. The library is loaded only when the sheet needs it.
