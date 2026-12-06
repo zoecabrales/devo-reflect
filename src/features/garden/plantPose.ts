@@ -14,3 +14,22 @@ export const SMALL_PIECE = 3200;
 /** Which small pieces a wilting plant loses: this many out of every so many. */
 export const LOSE = 2;
 export const LOSE_OUT_OF = 5;
+
+/** One full sway, in milliseconds. */
+export const SWAY_MS = 5200;
+/** How much of the full sway is left at each health. */
+export const LIVELINESS: Record<Health, number> = { healthy: 1, thirsty: 0.6, wilting: 0.3, dead: 0 };
+/** The widest the whole plant and the foliage swing, in degrees. */
+export const PLANT_SWING = 0.7;
+export const CROWN_SWING = 1.9;
+
+/** How far the plant and its foliage have swung `ms` into a sway, in degrees. */
+export function swayAt(ms: number, health: Health): { plant: number; crown: number } {
+  const a = (ms / SWAY_MS) * 2 * Math.PI;
+  const lively = LIVELINESS[health];
+  return {
+    plant: Math.sin(a) * PLANT_SWING * lively,
+    // A second, faster wave keeps the motion from looking mechanical.
+    crown: (Math.sin(a + 0.9) + 0.3 * Math.sin(2 * a + 2)) * CROWN_SWING * lively,
+  };
+}

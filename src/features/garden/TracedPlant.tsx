@@ -14,7 +14,18 @@ import Svg, { Path } from "react-native-svg";
 import type { Health } from "./gardenRules";
 import type { PlantArtData, Shape } from "./plantArtData";
 import { foliageColour, woodColour } from "./plantColours";
-import { DROOP, HANG, LEAN, LOSE, LOSE_OUT_OF, SMALL_PIECE } from "./plantPose";
+import {
+  CROWN_SWING,
+  DROOP,
+  HANG,
+  LEAN,
+  LIVELINESS,
+  LOSE,
+  LOSE_OUT_OF,
+  PLANT_SWING,
+  SMALL_PIECE,
+  SWAY_MS,
+} from "./plantPose";
 import { droopShapes, type FallingPiece, fallingPieces, thinShapes } from "./plantWilt";
 
 // Draws a traced plant in three layers so it can move like a plant:
@@ -25,17 +36,12 @@ import { droopShapes, type FallingPiece, fallingPieces, thinShapes } from "./pla
 // drifting down to the soil. A dead plant is its
 // own bare trunk, branches or stem, with nothing on them.
 
-const SWAY_MS = 5200;
-/** How much of the full sway is left at each health. */
-const LIVELINESS: Record<Health, number> = { healthy: 1, thirsty: 0.6, wilting: 0.3, dead: 0 };
 /** How many lost pieces are shown falling, and the smallest worth showing. */
 const FALLERS = 4;
 const FALLER_MIN = 150;
 /** One round of falling. Each piece falls for part of it and is hidden for the rest. */
 const FALL_MS = 9000;
 const FALL_SHARE = 0.45;
-const PLANT_SWING = 0.7;
-const CROWN_SWING = 1.9;
 
 const Layer = memo(function Layer({
   shapes,

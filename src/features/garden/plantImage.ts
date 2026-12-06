@@ -8,28 +8,32 @@ import {
   loadBrand,
   UI_FONT,
 } from "@/src/features/shareImage/verseImage";
-import { stageFor } from "./gardenRules";
-import { PLANT_ART, type Shape } from "./plantArtData";
+import { type Health, stageFor } from "./gardenRules";
+import { PLANT_ART, type Shape, type StageArt } from "./plantArtData";
 import { foliageColour, woodColour } from "./plantColours";
-import { DROOP, HANG, LEAN, LOSE, LOSE_OUT_OF, SMALL_PIECE } from "./plantPose";
+import { DROOP, HANG, LEAN, LOSE, LOSE_OUT_OF, SMALL_PIECE, swayAt } from "./plantPose";
 import { plantShareLines, type SharedPlant } from "./plantShare";
 import { droopShapes, thinShapes } from "./plantWilt";
 
 const STYLE = IMAGE_STYLES.paper;
 const RAD = Math.PI / 180;
 
+/** Path2D objects are slow to build from text, so each list of shapes is parsed once. */
+const paths = new WeakMap<Shape[], Path2D[]>();
+
 function fillShapes(
   ctx: CanvasRenderingContext2D,
   shapes: Shape[],
   colour: (fill: string) => string,
 ) {
+  let parsed = paths.get(shapes);
+  if (!parsed) paths.set(shapes, (parsed = shapes.map(([, d]) => new Path2D(d))));
   ctx.lineWidth = 0.8; // closes the hairline gaps between neighbouring shapes
-  for (const [fill, d] of shapes) {
-    const path = new Path2D(d);
+  shapes.forEach(([fill], i) => {
     ctx.fillStyle = ctx.strokeStyle = colour(fill);
-    ctx.fill(path);
-    ctx.stroke(path);
-  }
+    ctx.fill(parsed[i]);
+    ctx.stroke(parsed[i]);
+  });
 }
 
 /** Turns and resizes what is drawn next around the point (x, y). */
@@ -40,37 +44,64 @@ function around(ctx: CanvasRenderingContext2D, [x, y]: number[], degrees: number
   ctx.translate(-x, -y);
 }
 
+/** The foliage of a stage as it hangs at a health, worked out once. */
+const foliageCache = new WeakMap<StageArt, Partial<Record<Health, Shape[]>>>();
+
+function foliageOf(st: StageArt, health: Health): Shape[] {
+  let byHealth = foliageCache.get(st);
+  if (!byHealth) foliageCache.set(st, (byHealth = {}));
+  let foliage = byHealth[health];
+  if (!foliage) {
+    const hung = droopShapes(st.sway, st.crown, st.base[1] - 6, HANG[health]);
+    foliage = health === "wilting" ? thinShapes(hung, SMALL_PIECE, LOSE, LOSE_OUT_OF) : hung;
+    byHealth[health] = foliage;
+  }
+  return foliage;
+}
+
+export interface DrawPlantOptions {
+  /** Milliseconds into the sway; leave out for a plant standing still. */
+  swayMs?: number;
+  /** How see-through the plant is (not its soil), 0 to 1. */
+  alpha?: number;
+  /** Extra size for the plant (not its soil), for growing into place. */
+  grow?: number;
+  /** Set to false to leave the soil out. */
+  soil?: boolean;
+}
+
 /**
- * Draws the plant as TracedPlant shows it, but still, into the square with
- * its top-left corner at (x, y). Returns false when the species has no art.
+ * Draws one stage of a plant as TracedPlant shows it into the square with its
+ * top-left corner at (x, y). Returns false when the species has no art.
  */
-function drawPlant(
+export function drawPlant(
   ctx: CanvasRenderingContext2D,
-  plant: SharedPlant,
+  species: string,
+  stage: number,
+  health: Health,
   x: number,
   y: number,
   box: number,
+  { swayMs, alpha = 1, grow = 1, soil = true }: DrawPlantOptions = {},
 ): boolean {
-  const art = PLANT_ART[plant.species];
+  const art = PLANT_ART[species];
   if (!art) return false;
-  const st = art.stages[stageFor(plant.growthDays).index];
-  const { health } = plant;
+  const st = art.stages[stage];
+  const sway = swayMs === undefined ? { plant: 0, crown: 0 } : swayAt(swayMs, health);
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(box / art.size, box / art.size);
-  fillShapes(ctx, st.soil, (f) => f);
+  if (soil) fillShapes(ctx, st.soil, (f) => f);
+  ctx.globalAlpha = alpha;
   const bare = health === "dead" ? st.bare : undefined;
   if (bare) {
-    around(ctx, bare.base, LEAN.dead, bare.scale);
+    around(ctx, bare.base, LEAN.dead, bare.scale * grow);
     fillShapes(ctx, bare.shapes, (f) => woodColour(f, "dead"));
   } else {
-    const hung = droopShapes(st.sway, st.crown, st.base[1] - 6, HANG[health]);
-    const foliage =
-      health === "wilting" ? thinShapes(hung, SMALL_PIECE, LOSE, LOSE_OUT_OF) : hung;
-    around(ctx, st.base, LEAN[health], st.scale);
+    around(ctx, st.base, LEAN[health] + sway.plant, st.scale * grow);
     fillShapes(ctx, st.still, (f) => woodColour(f, health));
-    around(ctx, st.crown, DROOP[health]);
-    fillShapes(ctx, foliage, (f) => foliageColour(f, health));
+    around(ctx, st.crown, DROOP[health] + sway.crown);
+    fillShapes(ctx, foliageOf(st, health), (f) => foliageColour(f, health));
   }
   ctx.restore();
   return true;
@@ -97,7 +128,7 @@ export async function renderPlantImage(plant: SharedPlant, format: ImageFormat):
   const footerY = h - 150 - (story ? 80 : 0);
   const box = story ? 900 : 640;
   const top = story ? 300 : 40;
-  drawPlant(ctx, plant, (w - box) / 2, top, box);
+  drawPlant(ctx, plant.species, stageFor(plant.growthDays).index, plant.health, (w - box) / 2, top, box);
 
   const { title, detail } = plantShareLines(plant);
   ctx.textAlign = "center";

@@ -8,7 +8,7 @@ import {
   shareOrDownload,
 } from "@/src/features/shareImage/verseImage";
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useRef, useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -21,6 +21,7 @@ import {
   View,
 } from "react-native";
 import { publicUrl, renderPlantImage } from "./plantImage";
+import { canMakePlantVideo, renderPlantVideo } from "./plantVideo";
 import {
   plantImageFileName,
   plantShareLines,
@@ -29,9 +30,18 @@ import {
   type SharedPlant,
 } from "./plantShare";
 
+/** What the sheet makes: the growing video, or a still picture in two sizes. */
+type Kind = "video" | ImageFormat;
+const KINDS: { kind: Kind; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { kind: "video", label: "Video", icon: "videocam-outline" },
+  { kind: "story", label: "Story", icon: "phone-portrait-outline" },
+  { kind: "square", label: "Post", icon: "square-outline" },
+];
+
 /**
- * Sheet to share the plant as it is now: a picture with the Devo Reflect
- * watermark (web app) and a link to a public page showing the same plant.
+ * Sheet to share the plant as it is now: a short video of it growing from a
+ * seed, or a picture, both with the Devo Reflect watermark (web app), and a
+ * link to a public page showing the same plant.
  */
 export function PlantShareSheet({
   plant,
@@ -42,7 +52,10 @@ export function PlantShareSheet({
   theme: Theme;
   onClose: () => void;
 }) {
-  const [format, setFormat] = useState<ImageFormat>("square");
+  // Null until the browser has said whether it can make videos
+  const [videoOk, setVideoOk] = useState<boolean | null>(null);
+  const [chosen, setChosen] = useState<Kind | null>(null);
+  const [progress, setProgress] = useState({ key: "", done: 0 });
   const [preview, setPreview] = useState<{ url: string; blob: Blob; key: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -53,7 +66,11 @@ export function PlantShareSheet({
     previewRef.current = preview;
   }, [preview]);
 
-  const key = plant ? `${plantSharePath(plant)}|${format}` : "";
+  // A plant that has died is not shown growing; it keeps the picture
+  const canVideo = videoOk === true && plant?.health !== "dead";
+  const kind: Kind | null = videoOk === null ? null : (chosen ?? (canVideo ? "video" : "square"));
+  const isVideo = kind === "video";
+  const key = plant && kind ? `${plantSharePath(plant)}|${kind}` : "";
   const previewReady = preview !== null && preview.key === key;
   const url = plant ? publicUrl(plantSharePath(plant)) : null;
 
@@ -67,11 +84,28 @@ export function PlantShareSheet({
   );
 
   useEffect(() => {
+    if (!CAN_MAKE_IMAGES) return;
+    let wanted = true;
+    canMakePlantVideo().then((ok) => wanted && setVideoOk(ok));
+    return () => {
+      wanted = false;
+    };
+  }, []);
+
+  useEffect(() => {
     const id = ++renderId.current; // a drawing still in progress is no longer wanted
-    if (!plant || !CAN_MAKE_IMAGES) return;
-    renderPlantImage(plant, format)
+    if (!plant || !kind || !CAN_MAKE_IMAGES) return;
+    const made =
+      kind === "video"
+        ? renderPlantVideo(
+            plant,
+            (done) => id === renderId.current && setProgress({ key, done }),
+            () => id !== renderId.current,
+          )
+        : renderPlantImage(plant, kind);
+    made
       .then((blob) => {
-        if (id !== renderId.current) return;
+        if (!blob || id !== renderId.current) return;
         const objectUrl = URL.createObjectURL(blob);
         setPreview((prev) => {
           if (prev) URL.revokeObjectURL(prev.url);
@@ -79,15 +113,21 @@ export function PlantShareSheet({
         });
       })
       .catch(() => {
-        if (id === renderId.current) setMessage("Could not create the picture.");
+        if (id !== renderId.current) return;
+        if (kind === "video") {
+          // Fall back to the picture rather than leave the sheet empty
+          setVideoOk(false);
+          setChosen(null);
+        } else setMessage("Could not create the picture.");
       });
-  }, [plant, format, key]);
+  }, [plant, kind, key]);
 
   function close() {
     renderId.current++;
     if (preview) URL.revokeObjectURL(preview.url);
     setPreview(null);
     setMessage(null);
+    setChosen(null);
     onClose();
   }
 
@@ -98,10 +138,11 @@ export function PlantShareSheet({
     try {
       const result = await shareOrDownload(
         preview.blob,
-        plantImageFileName(plant),
+        isVideo ? plantImageFileName(plant).replace(/png$/, "mp4") : plantImageFileName(plant),
         plantShareMessage(plant, url),
       );
-      if (result === "downloaded") setMessage("Picture saved to your downloads.");
+      if (result === "downloaded")
+        setMessage(`${isVideo ? "Video" : "Picture"} saved to your downloads.`);
       else if (result === "shared") close();
     } finally {
       setBusy(false);
@@ -128,9 +169,10 @@ export function PlantShareSheet({
   }
 
   const shareSheet = prefersShareSheet();
-  const size = IMAGE_SIZES[format];
+  const size = IMAGE_SIZES[kind === "square" ? "square" : "story"];
   // Keep the preview within the sheet on short screens
-  const previewH = Math.min(format === "story" ? 360 : 280, windowHeight * 0.38);
+  const previewH = Math.min(kind === "square" ? 280 : 360, windowHeight * 0.38);
+  const what = isVideo ? "video" : "picture";
   const previewW = (previewH * size.w) / size.h;
   const outline = [styles.btn, styles.btnOutline, { borderColor: theme.border }];
 
@@ -166,7 +208,31 @@ export function PlantShareSheet({
         {CAN_MAKE_IMAGES ? (
           <>
             <View style={[styles.previewWrap, { height: previewH }]}>
-              {preview ? (
+              {!preview || (isVideo && !previewReady) ? (
+                <>
+                  <ActivityIndicator color={theme.textSecondary} />
+                  {isVideo && (
+                    <Text style={[styles.message, { color: theme.textSecondary }]}>
+                      Making the video… {Math.round((progress.key === key ? progress.done : 0) * 100)}%
+                    </Text>
+                  )}
+                </>
+              ) : preview.blob.type.startsWith("video/") ? (
+                createElement("video", {
+                  src: preview.url,
+                  autoPlay: true,
+                  loop: true,
+                  muted: true,
+                  playsInline: true,
+                  "aria-label": "Preview of the video to share",
+                  style: {
+                    width: previewW,
+                    height: previewH,
+                    borderRadius: 10,
+                    border: `1px solid ${theme.border}`,
+                  },
+                })
+              ) : (
                 <Image
                   source={{ uri: preview.url }}
                   style={[
@@ -175,18 +241,16 @@ export function PlantShareSheet({
                   ]}
                   accessibilityLabel="Preview of the picture to share"
                 />
-              ) : (
-                <ActivityIndicator color={theme.textSecondary} />
               )}
             </View>
 
             <View style={styles.row}>
-              {(["square", "story"] as ImageFormat[]).map((f) => {
-                const on = format === f;
+              {KINDS.filter((k) => k.kind !== "video" || canVideo).map((k) => {
+                const on = kind === k.kind;
                 return (
                   <TouchableOpacity
-                    key={f}
-                    onPress={() => setFormat(f)}
+                    key={k.kind}
+                    onPress={() => setChosen(k.kind)}
                     style={[
                       styles.choice,
                       {
@@ -199,14 +263,14 @@ export function PlantShareSheet({
                     activeOpacity={0.8}
                   >
                     <Ionicons
-                      name={f === "square" ? "square-outline" : "phone-portrait-outline"}
+                      name={k.icon}
                       size={15}
                       color={on ? theme.primaryText : theme.text}
                     />
                     <Text
                       style={[styles.choiceText, { color: on ? theme.primaryText : theme.text }]}
                     >
-                      {f === "square" ? "Post" : "Story"}
+                      {k.label}
                     </Text>
                   </TouchableOpacity>
                 );
@@ -238,7 +302,7 @@ export function PlantShareSheet({
                     color={theme.primaryText}
                   />
                   <Text style={[styles.btnText, { color: theme.primaryText }]}>
-                    {shareSheet ? "Share picture" : "Download picture"}
+                    {shareSheet ? `Share ${what}` : `Download ${what}`}
                   </Text>
                 </>
               )}
@@ -297,7 +361,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 22, paddingTop: 4, paddingBottom: 28, gap: 12 },
   header: { flexDirection: "row", alignItems: "center", gap: 12 },
   title: { flex: 1, fontSize: 16, fontWeight: "700" },
-  previewWrap: { alignItems: "center", justifyContent: "center" },
+  previewWrap: { alignItems: "center", justifyContent: "center", gap: 8 },
   preview: { borderRadius: 10, borderWidth: 1 },
   row: { flexDirection: "row", gap: 8 },
   choice: {

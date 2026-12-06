@@ -422,7 +422,7 @@ export async function shareOrDownload(
   fileName: string,
   caption: string,
 ): Promise<"shared" | "downloaded" | "cancelled"> {
-  const file = new File([blob], fileName, { type: "image/png" });
+  const file = new File([blob], fileName, { type: blob.type || "image/png" });
   const nav = navigator as Navigator & {
     canShare?: (data: ShareData) => boolean;
   };

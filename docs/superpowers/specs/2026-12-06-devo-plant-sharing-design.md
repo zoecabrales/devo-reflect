@@ -13,6 +13,23 @@ plant feature; the plant itself is in `2026-12-06-devo-plant-design.md`.
   verse pictures. A phone build shares a text message with the link instead.
 - A dead plant can be shared; it shows as its bare trunk.
 
+## The video
+
+Asked for after the picture was built: a still picture does not make someone
+want a plant of their own, so the sheet now leads with a short video.
+
+- About 9 seconds, 720 × 1280 (story shape), H.264 MP4, no sound.
+- Seed at "Day 1", then the plant grows through every stage it has reached
+  while the day counter runs up to the real number, then the plant as it is
+  today with its name, then "Grown by reading and reflecting each day. Grow
+  your own." A younger plant gets a shorter video.
+- Made in the browser from the traced art, frame by frame, with the browser's
+  own video encoder (WebCodecs) and the `mediabunny` library (MPL-2.0) to
+  write the file. The library is loaded only when the sheet needs it.
+- Where the browser cannot encode H.264, or the video fails, the sheet offers
+  the pictures only. A dead plant also gets the pictures only.
+- Sound is left out until there is a licensed track.
+
 ## The link is a snapshot
 
 `/plant?s=<species id>&d=<growth days>&h=<health>`
@@ -41,6 +58,8 @@ Bad links: an unknown species shows a seed; a bad number of days counts as 0
 - `src/features/garden/plantShare.ts`: the link and the wording. Pure, unit tested.
 - `src/features/garden/plantImage.ts`: draws the picture on a canvas from the
   traced shapes, in the same pose as `TracedPlant` (shared numbers in `plantPose.ts`).
+- `src/features/garden/plantVideoPlan.ts`: the video's timeline. Pure, unit tested.
+- `src/features/garden/plantVideo.ts`: draws the frames and encodes the MP4.
 - `src/features/garden/PlantShareSheet.tsx`: the sheet.
 - `app/plant.tsx`: the public page.
 - `src/features/shareImage/verseImage.ts`: the watermark drawing was pulled out
