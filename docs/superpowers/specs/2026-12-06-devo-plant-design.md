@@ -58,8 +58,8 @@ Each watering adds 1 to the plant's `growthDays`. The stage follows from it:
 - Watering a wilting plant: `max(0, growthDays - 5) + 1`. The plant returns to
   healthy.
 - A dead plant cannot be watered. The user taps "Plant a new seed", which
-  discards the dead plant and leaves the garden unplanted. Nothing about the
-  old plant is kept.
+  deletes the garden record, leaving the garden unplanted. Nothing about the
+  old plant is kept. The next watering plants a new random seed.
 
 All numbers above (30 seconds, 5 days, thresholds) live in one constants file
 so they can be tuned.
