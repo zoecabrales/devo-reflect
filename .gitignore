@@ -51,3 +51,7 @@ app-example
 firebase-debug.log
 firestore-debug.log
 ui-debug.log
+
+# plant art workflow output (regenerate with scripts/plant-art/plant.py)
+scripts/plant-art/plants/*
+!scripts/plant-art/plants/_seed/
