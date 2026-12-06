@@ -15,6 +15,20 @@ export const SMALL_PIECE = 3200;
 export const LOSE = 2;
 export const LOSE_OUT_OF = 5;
 
+/** How small the mound of soil is under a fully grown plant, against the seed's. */
+const SOIL_SMALLEST = 0.5;
+const LAST_STAGE = 7;
+
+/**
+ * How large to draw the soil in a shared picture or video, `stages` stages into
+ * the plant's growth (it may be part-way through one). The same mound under
+ * every stage makes a full tree look like a shrub; a smaller one gives it scale.
+ */
+export function soilSize(stages: number): number {
+  const grown = Math.min(1, Math.max(0, stages / LAST_STAGE));
+  return 1 - (1 - SOIL_SMALLEST) * grown;
+}
+
 /** One full sway, in milliseconds. */
 export const SWAY_MS = 5200;
 /** How much of the full sway is left at each health. */

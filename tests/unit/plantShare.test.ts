@@ -1,3 +1,4 @@
+import { soilSize } from "@/src/features/garden/plantPose";
 import {
   plantImageFileName,
   plantShareLines,
@@ -92,5 +93,18 @@ describe("plantImageFileName", () => {
     expect(plantImageFileName({ species: "olive", growthDays: 62, health: "healthy" })).toBe(
       "devo-reflect-olive-62-days.png",
     );
+  });
+});
+
+describe("soilSize", () => {
+  it("is full size under a seed and half under a fully grown plant", () => {
+    expect(soilSize(0)).toBe(1);
+    expect(soilSize(7)).toBe(0.5);
+  });
+
+  it("shrinks steadily and stays within its limits", () => {
+    expect(soilSize(3.5)).toBeCloseTo(0.75);
+    expect(soilSize(-2)).toBe(1);
+    expect(soilSize(40)).toBe(0.5);
   });
 });

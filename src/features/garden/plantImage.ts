@@ -11,7 +11,16 @@ import {
 import { type Health, stageFor } from "./gardenRules";
 import { PLANT_ART, type Shape, type StageArt } from "./plantArtData";
 import { foliageColour, woodColour } from "./plantColours";
-import { DROOP, HANG, LEAN, LOSE, LOSE_OUT_OF, SMALL_PIECE, swayAt } from "./plantPose";
+import {
+  DROOP,
+  HANG,
+  LEAN,
+  LOSE,
+  LOSE_OUT_OF,
+  SMALL_PIECE,
+  soilSize,
+  swayAt,
+} from "./plantPose";
 import { plantShareLines, type SharedPlant } from "./plantShare";
 import { droopShapes, thinShapes } from "./plantWilt";
 
@@ -140,6 +149,20 @@ export function plantHeight(species: string, stage: number): number {
   return height;
 }
 
+/** How far below the foot of the plant its soil reaches, in art units. */
+const soilDepths = new WeakMap<StageArt, number>();
+function soilDepth(st: StageArt): number {
+  let depth = soilDepths.get(st);
+  if (depth === undefined) {
+    const bottoms = st.soil.flatMap(([, d]) =>
+      polygonsOf(d).map((poly) => Math.max(...poly.map((p) => p[1]))),
+    );
+    depth = Math.max(0, Math.max(st.base[1], ...bottoms) - st.base[1]);
+    soilDepths.set(st, depth);
+  }
+  return depth;
+}
+
 export interface DrawPlantOptions {
   /** Milliseconds into the sway; leave out for a plant standing still. */
   swayMs?: number;
@@ -151,6 +174,8 @@ export interface DrawPlantOptions {
   soil?: boolean;
   /** 0 to 1: how far the leaves, flowers and fruit have opened. Leave out for all open. */
   unfurl?: number;
+  /** How large the mound of soil is drawn (see soilSize). The plant stays standing on it. */
+  soilSize?: number;
 }
 
 /**
@@ -165,7 +190,7 @@ export function drawPlant(
   x: number,
   y: number,
   box: number,
-  { swayMs, alpha = 1, grow = 1, soil = true, unfurl = 1 }: DrawPlantOptions = {},
+  { swayMs, alpha = 1, grow = 1, soil = true, unfurl = 1, soilSize = 1 }: DrawPlantOptions = {},
 ): boolean {
   const art = PLANT_ART[species];
   if (!art) return false;
@@ -174,7 +199,14 @@ export function drawPlant(
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(box / art.size, box / art.size);
-  if (soil) fillShapes(ctx, st.soil, (f) => f);
+  // A smaller mound keeps its bottom where it was, so the plant comes down with its top
+  ctx.translate(0, soilDepth(st) * (1 - soilSize));
+  if (soil) {
+    ctx.save();
+    around(ctx, st.base, 0, soilSize);
+    fillShapes(ctx, st.soil, (f) => f);
+    ctx.restore();
+  }
   ctx.globalAlpha = alpha;
   const bare = health === "dead" ? st.bare : undefined;
   if (bare) {
@@ -213,7 +245,10 @@ export async function renderPlantImage(plant: SharedPlant, format: ImageFormat):
   const footerY = h - 150 - (story ? 80 : 0);
   const box = story ? 900 : 640;
   const top = story ? 300 : 40;
-  drawPlant(ctx, plant.species, stageFor(plant.growthDays).index, plant.health, (w - box) / 2, top, box);
+  const stage = stageFor(plant.growthDays).index;
+  drawPlant(ctx, plant.species, stage, plant.health, (w - box) / 2, top, box, {
+    soilSize: soilSize(stage),
+  });
 
   const { title, detail } = plantShareLines(plant);
   ctx.textAlign = "center";

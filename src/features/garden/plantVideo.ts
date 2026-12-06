@@ -11,6 +11,7 @@ import {
 import { STAGES } from "./gardenConstants";
 import { stageNameFor } from "./gardenRules";
 import { drawPlant, plantHeight } from "./plantImage";
+import { soilSize } from "./plantPose";
 import { plantShareLines, type SharedPlant } from "./plantShare";
 import { VIDEO_FPS, videoMomentAt, videoPlan } from "./plantVideoPlan";
 
@@ -102,6 +103,8 @@ function drawFrame(
   const health = final ? plant.health : "healthy";
   const swayMs = t * 1000;
   const size = growthSize(plant.species, m.stage, plan.stage, m.within);
+  // The mound shrinks as the plant grows, as if stepping back to take in a tree
+  const mound = soilSize(m.stage === 0 ? 0 : m.stage - 1 + m.within);
   if (m.from !== null) {
     // The stage before stays under the opening leaves, growing along, then fades away
     // (the seed does not grow: the sprout comes up out of it)
@@ -109,6 +112,7 @@ function drawFrame(
     drawPlant(ctx, plant.species, m.from, "healthy", x, BOX_TOP, BOX, {
       swayMs,
       alpha: m.old,
+      soilSize: mound,
       grow: growthSize(plant.species, m.from, plan.stage, 1) * grown,
     });
   }
@@ -117,6 +121,7 @@ function drawFrame(
     alpha: m.pop,
     grow: size,
     soil: m.from === null,
+    soilSize: mound,
     unfurl: m.within / UNFURL_SHARE,
   });
 
