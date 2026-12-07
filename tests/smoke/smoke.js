@@ -128,11 +128,23 @@ async function waitFor(fn, ms = 15000) {
         .find((x) => /^1 \S/.test(x));
       return verse || "";
     });
+  const chapterUrl = (book, chapter) => `/bible-browser?bookId=${book}&chapter=${chapter}`;
+  // In the running app (works offline too): switch screens without a page load
   const open = (book, chapter) =>
     page.evaluate((url) => {
       history.pushState(null, "", url);
       dispatchEvent(new PopStateEvent("popstate"));
-    }, `/bible-browser?bookId=${book}&chapter=${chapter}`);
+    }, chapterUrl(book, chapter));
+  // A full page load: slower but reliable on a slow machine. Tries again once,
+  // since the first load can still be signing in.
+  const load = async (book, chapter, text) => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await page.goto(BASE + chapterUrl(book, chapter), { waitUntil: "domcontentloaded" });
+      const ok = await waitFor(async () => (await firstVerse()).includes(text), 30000);
+      if (ok) return ok;
+    }
+    return false;
+  };
   const clickText = (text) =>
     page.evaluate((text) => {
       const el = [...document.querySelectorAll("div")].filter((e) => e.textContent === text).pop();
@@ -158,8 +170,7 @@ async function waitFor(fn, ms = 15000) {
     check("signing in leaves the sign-in page", signedIn, page.url().replace(BASE, ""));
 
     // 3. A chapter of the default version (ASV) opens
-    await open("john", 3);
-    const john = await waitFor(async () => (await firstVerse()).includes("Now there was a man of the Pharisees"));
+    const john = await load("john", 3, "Now there was a man of the Pharisees");
     check("John 3 opens in ASV", !!john, john ? "" : (await bodyText()).replace(/\n+/g, " | ").slice(0, 120));
 
     // 4. Switching version shows that version's text
