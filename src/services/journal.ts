@@ -1,3 +1,4 @@
+import { requireLoaded } from "@/src/utils/requireLoaded";
 import {
     addDoc,
     collection,
@@ -70,7 +71,7 @@ function journalRef(uid: string) {
 export async function loadEntries(uid: string): Promise<JournalEntry[]> {
   if (!uid) return [];
   const q = query(journalRef(uid), orderBy("createdAt", "desc"));
-  const snapshot = await getDocs(q);
+  const snapshot = requireLoaded(await getDocs(q));
   return snapshot.docs.map((d) => {
     const data = d.data();
     return {

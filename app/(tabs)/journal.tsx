@@ -1,3 +1,4 @@
+import { LoadError } from "@/src/components/LoadError";
 import {
   BentoGrid,
   AppModal,
@@ -73,6 +74,8 @@ export default function Journal() {
   const router = useRouter();
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [guideVisible, setGuideVisible] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const isDesktop = useIsDesktop();
@@ -89,11 +92,17 @@ export default function Journal() {
   useFocusEffect(
     useCallback(() => {
       if (!uid) return;
+      void attempt; // "Try again" changes it, which runs this again
       setLoading(true);
+      setLoadFailed(false);
       loadEntries(uid)
         .then(setEntries)
+        .catch((err) => {
+          console.warn("Failed to load journal:", err);
+          setLoadFailed(true);
+        })
         .finally(() => setLoading(false));
-    }, [uid]),
+    }, [uid, attempt]),
   );
 
   async function confirmDelete() {
@@ -338,6 +347,8 @@ export default function Journal() {
       {/* ── Body ── */}
       {loading ? (
         <JournalListSkeleton />
+      ) : loadFailed && entries.length === 0 ? (
+        <LoadError what="journal entries" onRetry={() => setAttempt((n) => n + 1)} />
       ) : entries.length === 0 ? (
         /* ── Empty state ── */
         <View style={[styles.empty, { paddingHorizontal: padH }]}>

@@ -1,3 +1,4 @@
+import { requireLoaded } from "@/src/utils/requireLoaded";
 import {
   collection,
   deleteDoc,
@@ -53,7 +54,9 @@ function memoryCol(uid: string) {
 
 export async function loadMemoryVerses(uid: string): Promise<MemoryVerse[]> {
   if (!uid) return [];
-  const snapshot = await getDocs(query(memoryCol(uid), orderBy("addedAt", "desc")));
+  const snapshot = requireLoaded(
+    await getDocs(query(memoryCol(uid), orderBy("addedAt", "desc"))),
+  );
   return snapshot.docs.map((d) => {
     const data = d.data();
     return {
