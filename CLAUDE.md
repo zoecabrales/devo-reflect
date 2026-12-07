@@ -36,6 +36,7 @@ compatible with existing data (new fields optional, never rename or retype in pl
 - `npm start`: dev server (`npm run web` for web)
 - `npm run lint`, `npm run typecheck`, `npm test`
 - `npm run test:rules`: needs the Firestore emulator, run when rules or indexes change
+- `npm run test:smoke`: builds the web app against the emulators and drives it in Chrome (sign in, read, offline). Needs the emulators and Chrome; also runs in CI. It empties Expo's build cache (`--clear`).
 - `npx expo export --platform web`: the production build. Run it before proposing a release.
 
 ## Offline (web)

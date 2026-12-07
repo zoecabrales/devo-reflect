@@ -101,6 +101,7 @@ The web app saves itself in the browser through a service worker (`public/sw.js`
 | `npm start` / `npm run web` | Dev server (web) |
 | `npm run lint`, `npm run typecheck`, `npm test` | Checks |
 | `npm run test:rules` | Firestore rules tests (needs the Firestore emulator) |
+| `npm run test:smoke` | Builds the web app against the emulators and drives it in Chrome: sign in, read a chapter, switch version, read offline (also runs in CI) |
 | `npx expo export --platform web` | The production web build |
 
 Work happens on `dev`; `release` is the production branch that Vercel deploys from. See `CLAUDE.md` for the project's rules.
