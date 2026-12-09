@@ -206,7 +206,7 @@ async function waitFor(fn, ms = 15000) {
     await new Promise((r) => server.close(r));
     await page.reload({ waitUntil: "domcontentloaded" });
     const reopened = await waitFor(async () => (await firstVerse()).includes("Now there was a man of the Pharisees"), 20000);
-    check("the app reopens offline", !!reopened);
+    check("the app reopens offline", !!reopened, reopened ? "" : (await bodyText()).replace(/\n+/g, " | ").slice(0, 150) + " :: " + page.url().replace(BASE, ""));
     await open("psalms", 23);
     const psalm = await waitFor(async () => (await firstVerse()).includes("Jehovah is my shepherd"), 15000);
     check("another chapter reads offline", !!psalm);

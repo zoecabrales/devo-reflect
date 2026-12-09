@@ -6,14 +6,22 @@ import {
   JournalEntry,
   JournalEntryDraft,
   loadEntry,
+  newEntryId,
   ScriptureRef,
   updateEntry,
 } from "@/src/services/journal";
+import {
+  clearJournalDraft,
+  loadJournalDraft,
+  saveJournalDraft,
+} from "@/src/services/journalDraft";
 import { formatDateKey } from "@/src/utils/dateKey";
+import { hasDraftContent } from "@/src/utils/journalDraft";
+import { raceTimeout } from "@/src/utils/withTimeout";
 import { useIsTablet, useListPaddingH } from "@/src/utils/responsive";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   ScrollView,
@@ -23,6 +31,10 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+// Offline, a save only finishes once the server confirms it. After this long
+// we stop the spinner and say so; the entry stays on the device as a draft.
+const SAVE_WAIT_MS = 8000;
 
 type Params = {
   id?: string;
@@ -54,6 +66,11 @@ export default function JournalCompose() {
   });
   const [loading, setLoading] = useState(!!id);
   const [saving, setSaving] = useState(false);
+  // A new entry's id is chosen on the device, so saving it again can't make a copy
+  const entryIdRef = useRef<string | null>(null);
+  // Set once saved, so a draft write still waiting can't bring the entry back
+  const savedRef = useRef(false);
+  const [restored, setRestored] = useState(false);
 
   // When the screen's params change (new entry, another entry to edit, or a
   // calendar day), reset the draft right away so stale data from a previous
@@ -107,6 +124,41 @@ export default function JournalCompose() {
     };
   }, [id, uid, forDate]);
 
+  // New entry: bring back an unsaved draft kept on this device (a save that
+  // didn't go through, or a tab that was closed). Not when starting from a verse.
+  useEffect(() => {
+    if (id || !uid || ref) return;
+    let cancelled = false;
+    loadJournalDraft(uid).then((saved) => {
+      if (cancelled || !saved) return;
+      let used = false;
+      setDraft((prev) => {
+        if (hasDraftContent(prev)) return prev; // already typing: keep that
+        used = true;
+        return { ...saved.draft, forDate: forDate ?? saved.draft.forDate };
+      });
+      if (used) {
+        entryIdRef.current = saved.entryId;
+        setRestored(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, uid, ref, forDate]);
+
+  // New entry: keep what is written on the device as it is typed
+  useEffect(() => {
+    if (id || !uid || !hasDraftContent(draft)) return;
+    savedRef.current = false;
+    const timer = setTimeout(() => {
+      if (savedRef.current) return;
+      entryIdRef.current ??= newEntryId(uid);
+      saveJournalDraft(uid, { entryId: entryIdRef.current, draft });
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [draft, id, uid]);
+
   // Prefill scripture from a verse passed via route params (e.g. from
   // bible-browser), once per verse. Runs after the reset above.
   const prefillKey = ref && text ? `${ref}|${text}` : null;
@@ -132,13 +184,7 @@ export default function JournalCompose() {
 
   async function handleSave() {
     if (!uid) return;
-    const hasContent =
-      draft.title?.trim() ||
-      draft.observation.trim() ||
-      draft.application.trim() ||
-      draft.prayer.trim();
-
-    if (!hasContent) {
+    if (!hasDraftContent(draft)) {
       showAlert(
         "Nothing to save",
         "Write at least one SOAP field before saving.",
@@ -160,9 +206,31 @@ export default function JournalCompose() {
           chapter: draft.chapter,
           scripture: draft.scripture,
         };
-        await updateEntry(uid, id, changes);
+        const result = await raceTimeout(updateEntry(uid, id, changes), SAVE_WAIT_MS);
+        if (result.timedOut) {
+          showAlert(
+            "Not saved yet",
+            "We can't reach the server. Your changes are still on this screen. Check your connection and tap Save again.",
+          );
+          return;
+        }
       } else {
-        await addEntry(uid, draft);
+        entryIdRef.current ??= newEntryId(uid);
+        // Keep a copy on the device first, so nothing is lost if this doesn't go through
+        await saveJournalDraft(uid, { entryId: entryIdRef.current, draft });
+        const write = addEntry(uid, draft, entryIdRef.current);
+        // Even if it finishes later (back online), the copy is no longer needed
+        write.then(() => clearJournalDraft(uid)).catch(() => {});
+        const result = await raceTimeout(write, SAVE_WAIT_MS);
+        if (result.timedOut) {
+          showAlert(
+            "Not saved yet",
+            "We can't reach the server, so it isn't saved yet. Your entry is kept on this device. Check your connection and tap Save again.",
+          );
+          return;
+        }
+        savedRef.current = true;
+        entryIdRef.current = null;
       }
       router.replace("/(tabs)/journal");
     } catch (err) {
@@ -269,6 +337,49 @@ export default function JournalCompose() {
           <Text style={{ fontSize: 13, color: theme.textSecondary }}>
             For {formatDateKey(draft.forDate)}
           </Text>
+        </View>
+      )}
+
+      {restored && (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 8,
+            paddingHorizontal: padH,
+            paddingVertical: 10,
+            borderBottomWidth: 1,
+            borderBottomColor: theme.border,
+          }}
+        >
+          <Text style={{ fontSize: 13, color: theme.textSecondary, flexShrink: 1 }}>
+            Restored your unsaved entry.
+          </Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={() => {
+              savedRef.current = true;
+              entryIdRef.current = null;
+              clearJournalDraft(uid);
+              setRestored(false);
+              setDraft({
+                title: "",
+                scripture: [],
+                observation: "",
+                application: "",
+                prayer: "",
+                tags: [],
+                bookId: null,
+                chapter: null,
+                forDate: forDate ?? null,
+              });
+            }}
+          >
+            <Text style={{ fontSize: 13, fontWeight: "700", color: theme.text }}>
+              Discard
+            </Text>
+          </TouchableOpacity>
         </View>
       )}
 

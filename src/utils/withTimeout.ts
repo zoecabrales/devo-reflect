@@ -25,3 +25,29 @@ export function withTimeout<T>(
     );
   });
 }
+
+/**
+ * Waits for the promise, but gives up after `ms` and says so (the promise
+ * itself keeps going). A rejection still rejects.
+ *
+ * Used for saving: offline, a write only finishes once the server confirms
+ * it, so without a limit the Save button would spin forever.
+ */
+export function raceTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+): Promise<{ timedOut: false; value: T } | { timedOut: true }> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve({ timedOut: true }), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve({ timedOut: false, value });
+      },
+      (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+}
