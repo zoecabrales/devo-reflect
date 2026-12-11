@@ -93,7 +93,7 @@ export const SPECIES: readonly Species[] = [
   { id: "apple", name: "Apple", rarity: "uncommon", kind: "tree", leaf: "#4f9a45", accent: "#d63b2f", seed: "#6b4326", form: "round", spread: 1.25, sprout: "pair", leafSize: [11, 7], blossom: "#fbe4ee" },
   { id: "cypress", name: "Cypress", rarity: "uncommon", kind: "tree", leaf: "#2f6b4a", accent: "#9a8157", seed: "#8d6f45", form: "cone", sprout: "needle", leafSize: [0, 0] },
   { id: "myrtle", name: "Myrtle", rarity: "uncommon", kind: "tree", leaf: "#3f8a4a", accent: "#2f2f55", seed: "#7a6a8c", form: "round", spread: 1.1, sprout: "pair", leafSize: [9, 5], blossom: "#ffffff" },
-  { id: "acacia", name: "Acacia", rarity: "uncommon", kind: "tree", leaf: "#7da556", accent: "#e0b53a", seed: "#8a5a30", form: "round", spread: 1.8, sprout: "pair", leafSize: [9, 3], blossom: "#f6d94c" },
+  { id: "acacia", name: "Acacia", rarity: "rare", kind: "tree", leaf: "#7da556", accent: "#e0b53a", seed: "#8a5a30", form: "round", spread: 1.8, sprout: "pair", leafSize: [9, 3], blossom: "#f6d94c" },
   { id: "sycamore-fig", name: "Sycamore Fig", rarity: "uncommon", kind: "tree", leaf: "#4a9148", accent: "#d97a45", seed: "#c98a55", form: "round", spread: 1.6, sprout: "pair", leafSize: [11, 8] },
   { id: "frankincense", name: "Frankincense", rarity: "uncommon", kind: "tree", leaf: "#8ba66a", accent: "#e8d8a8", seed: "#d8b66a", form: "round", spread: 1.4, sprout: "pair", leafSize: [10, 4], blossom: "#fbf3d5" },
   { id: "myrrh", name: "Myrrh", rarity: "common", kind: "tree", leaf: "#7f9a5c", accent: "#a8442e", seed: "#8a4a2c", form: "round", spread: 1.3, sprout: "pair", leafSize: [8, 4], blossom: "#f4e9c8" },
@@ -110,6 +110,6 @@ export const SPECIES: readonly Species[] = [
   { id: "mint", name: "Mint", rarity: "common", kind: "flower", leaf: "#4fa866", accent: "#c3a6e0", seed: "#7a5a3c", form: "flower", sprout: "pair", leafSize: [11, 7], bloom: "spike" },
   { id: "rose-of-sharon", name: "Rose of Sharon", rarity: "uncommon", kind: "flower", leaf: "#4a8f4a", accent: "#e59ac4", seed: "#8a6a4a", form: "flower", sprout: "pair", leafSize: [11, 7], bloom: "trumpet", centre: "#a8305a" },
   { id: "saffron", name: "Saffron Crocus", rarity: "rare", kind: "flower", leaf: "#5f9a55", accent: "#9a6fd0", seed: "#b0742e", form: "flower", sprout: "fan", leafSize: [0, 0], bloom: "cup", centre: "#e0561f" },
-  { id: "spikenard", name: "Spikenard", rarity: "rare", kind: "flower", leaf: "#6a9a60", accent: "#d77aa8", seed: "#9a7a55", form: "flower", sprout: "pair", leafSize: [12, 5], bloom: "spike" },
+  { id: "spikenard", name: "Spikenard", rarity: "uncommon", kind: "flower", leaf: "#6a9a60", accent: "#d77aa8", seed: "#9a7a55", form: "flower", sprout: "pair", leafSize: [12, 5], bloom: "spike" },
   { id: "aloe", name: "Aloe", rarity: "rare", kind: "flower", leaf: "#6fa58a", accent: "#e8743a", seed: "#8a7a55", form: "flower", sprout: "fan", leafSize: [0, 0], bloom: "spike" },
 ];
