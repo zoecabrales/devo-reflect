@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Generator: visioncortex VTracer 0.6.12 -->
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" width="512" height="512">
+  <metadata>
+                <![CDATA[
+            {
+  "prompt": {
+    "image": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "devo_olive2_raw0.png"
+      },
+      "is_changed": [
+        "aaca2e224bf6417617dd3e6bd334ca26f0a3053068249aeb2e5e88f9761452f9"
+      ]
+    },
+    "cut_model": {
+      "class_type": "LoadBackgroundRemovalModel",
+      "inputs": {
+        "bg_removal_name": "birefnet.safetensors"
+      }
+    },
+    "mask": {
+      "class_type": "RemoveBackground",
+      "inputs": {
+        "bg_removal_model": [
+          "cut_model",
+          0
+        ],
+        "image": [
+          "image",
+          0
+        ],
+        "resolution": 1024
+      }
+    },
+    "mask_small_img": {
+      "class_type": "MaskToImage",
+      "inputs": {
+        "mask": [
+          "mask",
+          0
+        ]
+      }
+    },
+    "mask_small_scaled": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "mask_small_img",
+          0
+        ],
+        "upscale_method": "bilinear",
+        "width": 512,
+        "height": 512,
+        "crop": "disabled"
+      }
+    },
+    "mask_small": {
+      "class_type": "ImageToMask",
+      "inputs": {
+        "image": [
+          "mask_small_scaled",
+          0
+        ],
+        "channel": "red"
+      }
+    },
+    "mask_inv": {
+      "class_type": "InvertMask",
+      "inputs": {
+        "mask": [
+          "mask_small",
+          0
+        ]
+      }
+    },
+    "small": {
+      "class_type": "ImageScale",
+      "inputs": {
+        "image": [
+          "image",
+          0
+        ],
+        "upscale_method": "lanczos",
+        "width": 512,
+        "height": 512,
+        "crop": "disabled"
+      }
+    },
+    "quant": {
+      "class_type": "TS_ImageQuantize",
+      "inputs": {
+        "image": [
+          "small",
+          0
+        ],
+        "colors": 14,
+        "dither": "Clear"
+      }
+    },
+    "mask_tight": {
+      "class_type": "GrowMask",
+      "inputs": {
+        "mask": [
+          "mask_inv",
+          0
+        ],
+        "expand": 1,
+        "tapered_corners": true
+      }
+    },
+    "cut": {
+      "class_type": "JoinImageWithAlpha",
+      "inputs": {
+        "image": [
+          "quant",
+          0
+        ],
+        "alpha": [
+          "mask_tight",
+          0
+        ]
+      }
+    },
+    "save_cut": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "cut",
+          0
+        ],
+        "filename_prefix": "devo_plant/olive2/stage-0-cut"
+      }
+    },
+    "trace": {
+      "class_type": "TS_ImageToSVGStringColor_Vtracer",
+      "inputs": {
+        "image": [
+          "cut",
+          0
+        ],
+        "hierarchical": "cutout",
+        "mode": "polygon",
+        "filter_speckle": 10,
+        "color_precision": 6,
+        "layer_difference": 16,
+        "corner_threshold": 60,
+        "length_threshold": 4.0,
+        "max_iterations": 10,
+        "splice_threshold": 45,
+        "path_precision": 1
+      }
+    },
+    "svg": {
+      "class_type": "TS_SVGStringToSVGBytesIO",
+      "inputs": {
+        "SVG_String": [
+          "trace",
+          0
+        ]
+      }
+    },
+    "save_svg": {
+      "class_type": "SaveSVGNode",
+      "inputs": {
+        "svg": [
+          "svg",
+          0
+        ],
+        "filename_prefix": "devo_plant/olive2/stage-0"
+      }
+    },
+    "preview": {
+      "class_type": "TS_SVGStringToImage",
+      "inputs": {
+        "SVG_String": [
+          "trace",
+          0
+        ]
+      }
+    },
+    "save_preview": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "preview",
+          0
+        ],
+        "filename_prefix": "devo_plant/olive2/stage-0-svgpreview"
+      }
+    }
+  }
+}
+                ]]>
+            </metadata>
+            
+<path d="M0,0 L17,2 L35,8 L54,18 L70,28 L83,39 L95,50 L102,57 L107,63 L121,72 L131,81 L134,85 L133,90 L125,94 L109,98 L73,102 L31,105 L-42,105 L-79,103 L-116,99 L-135,95 L-143,91 L-145,89 L-144,83 L-134,74 L-119,65 L-113,62 L-101,49 L-94,42 L-80,31 L-67,22 L-50,12 L-34,5 L-18,1 L-2,1 Z " fill="#4A362B" transform="translate(263,388)"/>
+<path d="M0,0 L5,3 L16,18 L22,28 L29,47 L31,59 L31,68 L29,80 L24,92 L15,104 L8,110 L8,112 L1,113 L-7,113 L-13,112 L-14,109 L-22,102 L-29,94 L-35,82 L-38,69 L-38,57 L-35,43 L-32,35 L-29,32 L-27,30 L-25,32 L-15,16 L-11,11 L-7,3 L-7,1 Z M9,28 L8,31 L15,52 L16,59 L16,70 L14,80 L17,80 L20,73 L21,68 L21,55 L17,40 L13,30 Z M-32,50 L-35,53 L-35,71 L-34,73 L-32,73 L-31,77 L-27,77 L-29,72 L-30,69 L-31,50 Z " fill="#5D4434" transform="translate(260,277)"/>
+<path d="M0,0 L4,2 L10,18 L12,27 L12,40 L9,50 L8,52 L5,52 L7,42 L7,31 L4,17 L-1,3 Z " fill="#AA9C92" transform="translate(269,305)"/>
+<path d="M0,0 L5,0 L6,2 L0,3 L-2,8 L-9,19 L-19,34 L-22,33 L-25,37 L-24,32 L-16,18 L-7,6 Z " fill="#503B30" transform="translate(254,276)"/>
+<path d="M0,0 L1,0 L2,19 L5,25 L4,27 L0,27 L0,23 L-2,23 L-3,21 L-3,3 Z " fill="#4D372D" transform="translate(228,327)"/>
+</svg>

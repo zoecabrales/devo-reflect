@@ -1,5 +1,6 @@
 import { PageHeader } from "@/src/components";
 import { useAppTheme } from "@/src/contexts/ThemeContext";
+import { GardenCard } from "@/src/features/garden/GardenCard";
 import { CalendarWidget } from "@/src/features/growth/CalendarWidget";
 import { GrowthStats } from "@/src/features/growth/GrowthStats";
 import { PrayersWidget } from "@/src/features/growth/PrayersWidget";
@@ -44,6 +45,7 @@ export default function Growth() {
           /* Desktop dashboard: stats, then prayers + topics beside the
              calendar, whose selected day's details show below it */
           <View style={styles.widgets}>
+            <GardenCard />
             <GrowthStats />
             <View style={styles.columns}>
               <View style={[styles.widgets, styles.mainColumn]}>
@@ -57,6 +59,7 @@ export default function Growth() {
           </View>
         ) : (
           <View style={styles.widgets}>
+            <GardenCard />
             <GrowthStats />
             <PrayersWidget />
             <CalendarWidget />

@@ -2,6 +2,7 @@ import { LoadError } from "@/src/components/LoadError";
 import { AppModal, BentoGrid, PageHeader } from "@/src/components";
 import { useAppTheme } from "@/src/contexts/ThemeContext";
 import { auth } from "@/src/services/firebase";
+import { waterFromActivity } from "@/src/services/garden";
 import {
   chapterKey,
   daysBehind,
@@ -102,6 +103,7 @@ export default function ReadingPlans() {
     setBusyDay(day);
     try {
       const readOn = await setDayComplete(uid, plan.id, day, done);
+      if (readOn) waterFromActivity(uid);
       setProgress((prev) => {
         const completed = { ...prev[plan.id].completed };
         const chaptersRead = { ...prev[plan.id].chaptersRead };

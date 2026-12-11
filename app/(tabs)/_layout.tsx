@@ -3,8 +3,10 @@ import { DesktopTopBar } from "@/src/components/desktop/DesktopTopBar";
 import { MobileTopBar } from "@/src/components/mobile/MobileTopBar";
 import { TAB_ACTIVE_COLOR } from "@/src/constants/theme";
 import { useAppTheme } from "@/src/contexts/ThemeContext";
+import { WateredToast } from "@/src/features/garden/WateredToast";
 import { refreshStaleVerifiedToken } from "@/src/services/auth";
 import { auth } from "@/src/services/firebase";
+import { syncGarden } from "@/src/services/garden";
 import { syncVerseMarks } from "@/src/services/verseMarks";
 import { downloadVersion, getChosenVersion } from "@/src/services/bible";
 import { refreshThisDevice } from "@/src/services/notifications";
@@ -95,6 +97,10 @@ export default function TabsLayout() {
         // it can't (Safari may want a tap), Settings still offers the button
         refreshThisDevice(user.uid).catch((error) =>
           console.warn("Notifications not refreshed", error),
+        );
+        // Waterings kept from offline days; not waited for
+        syncGarden(user.uid).catch((error) =>
+          console.warn("Garden not synced", error),
         );
       }
     });
@@ -224,6 +230,7 @@ export default function TabsLayout() {
       ) : (
         tabs
       )}
+      <WateredToast />
     </View>
   );
 }
