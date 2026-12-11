@@ -44,8 +44,9 @@ and harvest intervals are starting values and can be tuned. Species can be added
 or moved between tiers after launch, but never removed or renamed.
 
 Note: `pickSpecies` became the weighted draw in part 1 (garden and seeds for
-yourself), over the twelve species that exist. The eighteen new ones join it
-when their art is done.
+yourself), over the twelve species that existed then. The eighteen new ones joined
+it with their art. Rose of Sharon is drawn as *Hibiscus syriacus*, the plant that
+carries the name today.
 
 Rarer plants give seeds more slowly so that one rare tree cannot flood a circle
 of friends with rare seeds.

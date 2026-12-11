@@ -29,18 +29,36 @@ type ArtLoader = () => Promise<{ default: unknown }>;
  * plant of that species is first shown. The phone apps ship them all.
  */
 const ART_LOADERS: Record<string, ArtLoader> = {
+  acacia: () => import("../../../assets/plants/acacia.json"),
   almond: () => import("../../../assets/plants/almond.json"),
+  aloe: () => import("../../../assets/plants/aloe.json"),
+  apple: () => import("../../../assets/plants/apple.json"),
+  barley: () => import("../../../assets/plants/barley.json"),
   cedar: () => import("../../../assets/plants/cedar.json"),
+  cypress: () => import("../../../assets/plants/cypress.json"),
   fig: () => import("../../../assets/plants/fig.json"),
+  flax: () => import("../../../assets/plants/flax.json"),
+  frankincense: () => import("../../../assets/plants/frankincense.json"),
+  grapevine: () => import("../../../assets/plants/grapevine.json"),
+  henna: () => import("../../../assets/plants/henna.json"),
   hyssop: () => import("../../../assets/plants/hyssop.json"),
   lily: () => import("../../../assets/plants/lily.json"),
+  mint: () => import("../../../assets/plants/mint.json"),
   mustard: () => import("../../../assets/plants/mustard.json"),
+  myrrh: () => import("../../../assets/plants/myrrh.json"),
+  myrtle: () => import("../../../assets/plants/myrtle.json"),
+  oak: () => import("../../../assets/plants/oak.json"),
   olive: () => import("../../../assets/plants/olive.json"),
   palm: () => import("../../../assets/plants/palm.json"),
   pomegranate: () => import("../../../assets/plants/pomegranate.json"),
   rose: () => import("../../../assets/plants/rose.json"),
+  "rose-of-sharon": () => import("../../../assets/plants/rose-of-sharon.json"),
+  saffron: () => import("../../../assets/plants/saffron.json"),
+  spikenard: () => import("../../../assets/plants/spikenard.json"),
   sunflower: () => import("../../../assets/plants/sunflower.json"),
+  "sycamore-fig": () => import("../../../assets/plants/sycamore-fig.json"),
   wheat: () => import("../../../assets/plants/wheat.json"),
+  willow: () => import("../../../assets/plants/willow.json"),
 };
 
 const loaded = new Map<string, PlantArtData>();
