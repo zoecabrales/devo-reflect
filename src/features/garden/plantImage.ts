@@ -11,8 +11,8 @@ import {
 import { type Health, stageFor } from "./gardenRules";
 import {
   grownShare,
-  loadPlantArt,
   plantArt,
+  requirePlantArt,
   type Shape,
   soilDepth,
   type StageArt,
@@ -208,7 +208,7 @@ export async function renderPlantImage(plant: SharedPlant, format: ImageFormat):
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas is not available.");
   const logo = await loadBrand();
-  await loadPlantArt(plant.species);
+  await requirePlantArt(plant.species);
 
   const grad = ctx.createLinearGradient(0, 0, w, h);
   grad.addColorStop(0, STYLE.bg[0]);

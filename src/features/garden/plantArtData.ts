@@ -78,6 +78,17 @@ export function loadPlantArt(species: string): Promise<PlantArtData | undefined>
   return pending;
 }
 
+/** A species' artwork could not be downloaded. */
+export class PlantArtUnavailable extends Error {}
+
+/**
+ * loadPlantArt for drawing a picture or video to share: throws when a species
+ * has artwork that could not be fetched, so nothing is made with no plant in it.
+ */
+export async function requirePlantArt(species: string): Promise<void> {
+  if (!(await loadPlantArt(species)) && hasPlantArt(species)) throw new PlantArtUnavailable();
+}
+
 /** Every y in a list of shapes. Paths are "Mx yLx y...Z": every second number is a y. */
 function ysOf(shapes: Shape[]): number[] {
   return shapes.flatMap(([, d]) =>
