@@ -12,6 +12,7 @@
     "emulators": "firebase emulators:start --project demo-devo-reflect",
     "deploy:firestore": "firebase deploy --only firestore:rules,firestore:indexes",
     "test": "jest --selectProjects unit",
+    "test:smoke": "node scripts/build-smoke-app.js && firebase emulators:exec --only auth,firestore --project demo-devo-reflect \"node tests/smoke/smoke.js\"",
     "test:rules": "firebase emulators:exec --only firestore --project demo-devo-reflect \"jest --selectProjects rules\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tests"
   },
@@ -54,6 +55,7 @@
     "eslint": "^9.25.0",
     "eslint-config-expo": "~57.0.2",
     "jest": "~29.7.0",
+    "puppeteer-core": "^26.0.0",
     "typescript": "~6.0.3"
   },
   "private": true

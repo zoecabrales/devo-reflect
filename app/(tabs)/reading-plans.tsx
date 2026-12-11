@@ -1,3 +1,4 @@
+import { LoadError } from "@/src/components/LoadError";
 import { AppModal, BentoGrid, PageHeader } from "@/src/components";
 import { useAppTheme } from "@/src/contexts/ThemeContext";
 import { auth } from "@/src/services/firebase";
@@ -57,6 +58,8 @@ export default function ReadingPlans() {
 
   const [progress, setProgress] = useState<Record<string, PlanProgress>>({});
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [openId, setOpenId] = useState<string | null>(planParam ?? null);
   // Coming back from the Bible with ?plan= reopens that plan, even if this
   // screen stayed mounted. State derived from params, updated during render.
@@ -71,12 +74,17 @@ export default function ReadingPlans() {
   useFocusEffect(
     useCallback(() => {
       if (!uid) return;
+      void attempt; // "Try again" changes it, which runs this again
       setLoading(true);
+      setLoadFailed(false);
       loadPlanProgress(uid)
         .then(setProgress)
-        .catch((err) => console.warn("Failed to load reading plans:", err))
+        .catch((err) => {
+          console.warn("Failed to load reading plans:", err);
+          setLoadFailed(true);
+        })
         .finally(() => setLoading(false));
-    }, [uid]),
+    }, [uid, attempt]),
   );
 
   const openPlan = openId ? getPlan(openId) : undefined;
@@ -651,6 +659,8 @@ export default function ReadingPlans() {
         )}
         {loading ? (
           <ActivityIndicator color={theme.textSecondary} style={styles.loader} />
+        ) : loadFailed && Object.keys(progress).length === 0 ? (
+          <LoadError what="reading plans" onRetry={() => setAttempt((n) => n + 1)} />
         ) : openPlan ? (
           renderPlan(openPlan)
         ) : (
