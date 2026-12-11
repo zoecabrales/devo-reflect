@@ -6,6 +6,9 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-nati
 import { SPECIES } from "./gardenConstants";
 
 const nameOf = (species: string) => SPECIES.find((s) => s.id === species)?.name ?? "Mystery";
+/** "a Fig seed", "an Olive seed". */
+const aSeed = (species: string) =>
+  `${/^[aeiou]/i.test(nameOf(species)) ? "an" : "a"} ${nameOf(species)} seed`;
 
 function Button({
   label,
@@ -64,7 +67,7 @@ export function SeedGiftList({
       {gifts.incoming.map((g) => (
         <View key={g.id} style={[styles.gift, { borderColor: theme.primary }]}>
           <Text style={[styles.text, { color: theme.text }]}>
-            {g.name || "One of your Brethren"} sent you a {nameOf(g.species)} seed
+            {g.name || "One of your Brethren"} sent you {aSeed(g.species)}
           </Text>
           <View style={styles.row}>
             <Button

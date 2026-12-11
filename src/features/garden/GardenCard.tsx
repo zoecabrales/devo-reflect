@@ -393,12 +393,14 @@ const styles = StyleSheet.create({
   },
   spots: {
     flexDirection: "row",
-    flexWrap: "wrap",
     gap: 8,
   },
   spot: {
-    width: 64,
-    height: 64,
+    // All five stay in one row, shrinking together on a narrow phone
+    flexGrow: 1,
+    flexBasis: 0,
+    maxWidth: 64,
+    aspectRatio: 1,
     borderRadius: 12,
     borderWidth: 1,
     alignItems: "center",
