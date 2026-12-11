@@ -1,3 +1,5 @@
+import { LoadError } from "@/src/components/LoadError";
+import { showAlert } from "@/src/components/AppAlert";
 import { AppModal, BentoGrid, PageHeader } from "@/src/components";
 import { useAppTheme } from "@/src/contexts/ThemeContext";
 import {
@@ -12,6 +14,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
+    ActivityIndicator,
     FlatList,
     ScrollView,
     Text,
@@ -39,6 +42,9 @@ export default function Bookmarks() {
   const padH = useListPaddingH();
   const router = useRouter();
   const [bookmarks, setBookmarks] = useState<BookmarkedVerse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const isDesktop = useIsDesktop();
   const isTablet = useIsTablet();
@@ -51,15 +57,30 @@ export default function Bookmarks() {
   useFocusEffect(
     useCallback(() => {
       if (!uid) return;
-      loadBookmarks(uid).then(setBookmarks);
-    }, [uid]),
+      void attempt; // "Try again" changes it, which runs this again
+      setLoadFailed(false);
+      loadBookmarks(uid)
+        .then(setBookmarks)
+        .catch((err) => {
+          console.warn("Failed to load bookmarks:", err);
+          setLoadFailed(true);
+        })
+        .finally(() => setLoading(false));
+    }, [uid, attempt]),
   );
 
   async function confirmDelete() {
     if (!deleteTargetId) return;
-    await removeBookmark(uid, deleteTargetId);
+    // Close and remove at once: offline, the delete only finishes later
+    const previous = bookmarks;
     setBookmarks((prev) => prev.filter((b) => b.id !== deleteTargetId));
     setDeleteTargetId(null);
+    try {
+      await removeBookmark(uid, deleteTargetId);
+    } catch {
+      setBookmarks(previous);
+      showAlert("Couldn't Remove", "Please check your connection and try again.");
+    }
   }
 
   /** One bookmark card; `tile` = inside the desktop bento grid. */
@@ -149,7 +170,17 @@ export default function Bookmarks() {
         }
       />
 
-      {bookmarks.length === 0 ? (
+      {loading && bookmarks.length === 0 ? (
+        <ActivityIndicator color={theme.textSecondary} style={{ marginTop: 48 }} />
+      ) : loadFailed && bookmarks.length === 0 ? (
+        <LoadError
+          what="bookmarks"
+          onRetry={() => {
+            setLoading(true);
+            setAttempt((n) => n + 1);
+          }}
+        />
+      ) : bookmarks.length === 0 ? (
         <View style={[styles.empty, { paddingHorizontal: padH }]}>
           <Text style={[styles.emptyPrompt, { color: theme.textSecondary }]}>
             No bookmarks yet. Meditate on His Word:

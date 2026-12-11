@@ -1,3 +1,4 @@
+import { LoadError } from "@/src/components/LoadError";
 import { AppModal, BentoGrid, PageHeader } from "@/src/components";
 import { useAppTheme } from "@/src/contexts/ThemeContext";
 import {
@@ -64,6 +65,8 @@ export default function MemoryVerses() {
   const [verses, setVerses] = useState<MemoryVerse[]>([]);
   const [bookmarks, setBookmarks] = useState<BookmarkedVerse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [removeTarget, setRemoveTarget] = useState<MemoryVerse | null>(null);
 
@@ -76,15 +79,20 @@ export default function MemoryVerses() {
   useFocusEffect(
     useCallback(() => {
       if (!uid) return;
+      void attempt; // "Try again" changes it, which runs this again
       setLoading(true);
+      setLoadFailed(false);
       Promise.all([loadMemoryVerses(uid), loadBookmarks(uid)])
         .then(([m, b]) => {
           setVerses(m);
           setBookmarks(b);
         })
-        .catch((err) => console.warn("Failed to load memory verses:", err))
+        .catch((err) => {
+          console.warn("Failed to load memory verses:", err);
+          setLoadFailed(true);
+        })
         .finally(() => setLoading(false));
-    }, [uid]),
+    }, [uid, attempt]),
   );
 
   const memorised = verses.filter(isMastered).length;
@@ -555,6 +563,8 @@ export default function MemoryVerses() {
         >
         {loading ? (
           <ActivityIndicator color={theme.textSecondary} style={styles.loader} />
+        ) : loadFailed && verses.length === 0 ? (
+          <LoadError what="memory verses" onRetry={() => setAttempt((n) => n + 1)} />
         ) : mode ? (
           renderPractice()
         ) : (

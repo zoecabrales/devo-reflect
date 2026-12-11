@@ -1,3 +1,4 @@
+import { requireLoaded } from "@/src/utils/requireLoaded";
 import { dateKeyOf } from "@/src/utils/dateKey";
 import {
   collection,
@@ -169,7 +170,7 @@ export async function loadPlanProgress(
 async function fetchPlanProgress(
   uid: string,
 ): Promise<Record<string, PlanProgress>> {
-  const snapshot = await getDocs(plansCol(uid));
+  const snapshot = requireLoaded(await getDocs(plansCol(uid)));
   const result: Record<string, PlanProgress> = {};
   for (const d of snapshot.docs) {
     const data = d.data();
