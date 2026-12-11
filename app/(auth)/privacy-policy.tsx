@@ -1,4 +1,4 @@
-import { BRETHREN_ENABLED } from "@/src/constants/features";
+import { BRETHREN_ENABLED, LEADERBOARD_ENABLED } from "@/src/constants/features";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import {
@@ -97,6 +97,14 @@ export default function PrivacyPolicy() {
             day the garden was last watered, and the seeds you have collected.
             It is stored in your account so it follows you between devices.
           </Bullet>
+          {LEADERBOARD_ENABLED && (
+            <Bullet>
+              Faithfulness board — only if you join it: the name you choose to
+              show and which of the last 30 days you kept a devotion. Other
+              signed-in users can see both. Leaving the board or deleting your
+              account removes it.
+            </Bullet>
+          )}
           <Bullet>
             Information kept only on your device — your last reading position
             (book and chapter). It is saved in your browser or phone and is not

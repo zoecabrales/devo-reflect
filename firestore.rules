@@ -115,6 +115,53 @@ service cloud.firestore {
                       resource.data.fromUid + "_" + request.auth.uid)))));
     }
 
+    // ── Leaderboard ──────────────────────────────────────────────
+    // One entry per person who joined. An entry can only ever gain today,
+    // once, by the server's clock, so nobody can claim more than one day a
+    // day or fill in past ones. Days change at midnight UTC+8. Limits match
+    // src/features/leaderboard/boardRules.ts.
+    function boardDay() {
+      return int((request.time.toMillis() + 28800000) / 86400000);
+    }
+    // Others can list the board, so entries are saved under a one-way scramble
+    // of the account id (boardId in boardRules.ts), never the id itself
+    function ownsEntry(entryId) {
+      return request.auth != null
+        && entryId == hashing.sha256(request.auth.uid).toHexString().lower();
+    }
+    // Added from the console, under the entry's id, to keep someone off
+    function bannedFromBoard(entryId) {
+      return exists(/databases/$(database)/documents/leaderboardBans/$(entryId));
+    }
+    match /leaderboard/{entryId} {
+      allow read: if verified();
+      allow create: if verified()
+        && ownsEntry(entryId)
+        && !bannedFromBoard(entryId)
+        && request.resource.data.keys().hasOnly(["name", "recent", "lastDay", "joinedAt"])
+        && request.resource.data.name is string
+        && request.resource.data.name.trim().size() > 0
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.joinedAt == request.time
+        && ((request.resource.data.recent == []
+              && request.resource.data.lastDay == 0)
+            || (request.resource.data.recent == [boardDay()]
+              && request.resource.data.lastDay == boardDay()));
+      allow update: if verified()
+        && ownsEntry(entryId)
+        && !bannedFromBoard(entryId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(["recent", "lastDay"])
+        && resource.data.lastDay < boardDay()
+        && request.resource.data.lastDay == boardDay()
+        // Today added to the end, keeping the last 30
+        && request.resource.data.recent
+             == (resource.data.recent.size() < 30
+                   ? resource.data.recent
+                   : resource.data.recent[1:30]).concat([boardDay()]);
+      allow delete: if ownsEntry(entryId);
+    }
+
     // A verse shared with the author's connections at the time of sharing
     // (visibleTo). Readers can only remove themselves from visibleTo (when a
     // connection is removed); the author can edit visibleTo or delete it.

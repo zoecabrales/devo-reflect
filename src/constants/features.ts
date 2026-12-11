@@ -10,3 +10,10 @@
  */
 export const BRETHREN_ENABLED =
   process.env.EXPO_PUBLIC_FEATURE_BRETHREN === "true";
+
+/**
+ * The opt-in leaderboard on the Growth tab. Needs the Firestore rules in
+ * firestore.rules deployed before it is switched on.
+ */
+export const LEADERBOARD_ENABLED =
+  process.env.EXPO_PUBLIC_FEATURE_LEADERBOARD === "true";
