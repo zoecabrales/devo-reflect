@@ -614,7 +614,9 @@ export default function Home() {
       loadVerse();
       getChosenVersion().then((v) => setVersionLabel(v.label));
       loadReadingPosition().then(setReadingPosition);
-      loadBookmarks(uid).then((bms) => setBookmarkCount(bms.length));
+      loadBookmarks(uid)
+        .then((bms) => setBookmarkCount(bms.length))
+        .catch(() => {}); // Offline: keep the last count
       // Only the desktop layout shows the weekly journal count
       if (isDesktop && uid) {
         const since = startOfWeek();
