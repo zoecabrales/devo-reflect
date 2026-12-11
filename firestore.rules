@@ -104,10 +104,15 @@ service cloud.firestore {
         && request.resource.data.status == "declined"
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(["status"]);
+      // Accepting needs the two to still be connected
       allow delete: if verified()
         && (resource.data.fromUid == request.auth.uid
             || (resource.data.toUid == request.auth.uid
-                && resource.data.status == "pending"));
+                && resource.data.status == "pending"
+                && (exists(/databases/$(database)/documents/connections/$(
+                      request.auth.uid + "_" + resource.data.fromUid))
+                    || exists(/databases/$(database)/documents/connections/$(
+                      resource.data.fromUid + "_" + request.auth.uid)))));
     }
 
     // A verse shared with the author's connections at the time of sharing

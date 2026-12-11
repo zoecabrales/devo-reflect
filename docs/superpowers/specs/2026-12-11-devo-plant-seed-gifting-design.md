@@ -54,8 +54,9 @@ only, so no new index.
 - **Read:** the two people. Reading a gift that no longer exists is allowed,
   so a transaction can see that it is gone.
 - **Update:** the receiver, only to change `pending` to `declined`.
-- **Delete:** the sender at any time; the receiver while it is `pending`
-  (accepting it). The receiver cannot delete a declined seed on its way back.
+- **Delete:** the sender at any time; the receiver while it is `pending` and
+  the two are still connected (accepting it). The receiver cannot delete a
+  declined seed on its way back.
 
 ## Returning seeds
 
@@ -71,7 +72,9 @@ The receiver's screen hides gifts from people who are no longer connected.
 
 A person who edits their own data can still invent seeds, and so can send
 invented seeds. A receiver can also delete a pending gift without keeping it.
-Server-side checks come with the leaderboard.
+Nothing limits how many such gifts one connection can send; removing the
+connection hides them. The leaderboard does not close these gaps: it avoids
+depending on them.
 
 ## Code
 

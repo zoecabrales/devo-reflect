@@ -94,8 +94,14 @@ async function claim(
 }
 
 /** Accepts a seed sent to you. "full" leaves it waiting. */
-export function acceptGift(uid: string, id: string): Promise<GiftResult> {
-  return claim(uid, id, (g) => g.toUid === uid && g.status === "pending");
+export async function acceptGift(uid: string, id: string): Promise<GiftResult> {
+  try {
+    return await claim(uid, id, (g) => g.toUid === uid && g.status === "pending");
+  } catch (error) {
+    // The rules refuse it once you are no longer connected: it goes back to them
+    if ((error as { code?: string }).code === "permission-denied") return "gone";
+    throw error;
+  }
 }
 
 /** Takes back a seed you sent that has not been accepted. */

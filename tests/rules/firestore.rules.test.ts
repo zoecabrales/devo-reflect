@@ -364,6 +364,7 @@ describe("seedGifts", () => {
     await assertFails(setDoc(ref(as(BOB)), gift()));
     await assertFails(setDoc(ref(as(ALICE, false)), gift()));
     await assertFails(setDoc(ref(db), gift({ toUid: "alice" })));
+    await assertFails(setDoc(ref(db), gift({ toUid: 7 })));
     await assertFails(setDoc(ref(db), gift({ status: "declined" })));
     await assertFails(setDoc(ref(db), gift({ species: "" })));
     await assertFails(setDoc(ref(db), gift({ species: "x".repeat(41) })));
@@ -414,7 +415,27 @@ describe("seedGifts", () => {
     await assertSucceeds(deleteDoc(ref(as(ALICE))));
   });
 
+  it("is closed to an unverified or signed-out participant", async () => {
+    await connect("alice", "bob");
+    await seed("seedGifts/g1", gift());
+    for (const db of [as(BOB, false), signedOut()]) {
+      await assertFails(getDoc(ref(db)));
+      await assertFails(getDoc(doc(db, "seedGifts", "gone")));
+      await assertFails(getDocs(query(collection(db, "seedGifts"), where("toUid", "==", "bob"))));
+      await assertFails(updateDoc(ref(db), { status: "declined" }));
+      await assertFails(deleteDoc(ref(db)));
+    }
+  });
+
+  it("can't be accepted once the two are no longer connected", async () => {
+    await seed("seedGifts/g1", gift());
+    await assertFails(deleteDoc(ref(as(BOB))));
+    // but can still be handed back
+    await assertSucceeds(updateDoc(ref(as(BOB)), { status: "declined" }));
+  });
+
   it("can be deleted by the receiver only while it waits for them", async () => {
+    await connect("alice", "bob");
     await seed("seedGifts/g1", gift({ status: "declined" }));
     await assertFails(deleteDoc(ref(as(BOB))));
     await seed("seedGifts/g1", gift());

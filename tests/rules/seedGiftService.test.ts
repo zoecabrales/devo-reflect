@@ -163,6 +163,59 @@ it.each(["alice", "bob"])("returns the seed when %s removes the connection", asy
   expect(await pouchOf("alice")).toEqual(["wheat", "fig"]);
 });
 
+it("will not accept a seed after the connection is gone", async () => {
+  const id = await sendFig();
+  signIn("alice");
+  await removeConnection((await loadConnections())[0]);
+  signIn("bob");
+  expect(await acceptGift("bob", id)).toBe("gone");
+  expect(await pouchOf("bob")).toBeUndefined();
+  expect(await giftIds()).toEqual([id]);
+});
+
+it("leaves other people's gifts waiting when you remove someone", async () => {
+  await sendFig();
+  await admin((db) =>
+    setDoc(doc(db, "seedGifts", "from-carol"), {
+      fromUid: "carol",
+      fromName: "Carol",
+      toUid: "bob",
+      species: "wheat",
+      status: "pending",
+      createdAt: 1,
+    }),
+  );
+  signIn("bob");
+  await removeConnection((await loadConnections())[0]);
+  const status = await admin(async (db) => (await getDoc(doc(db, "seedGifts", "from-carol"))).data()?.status);
+  expect(status).toBe("pending");
+});
+
+it("still removes connections and accounts before the gift rules are deployed", async () => {
+  const rules = readFileSync(resolve(__dirname, "../../firestore.rules"), "utf8");
+  const without = rules.replace("match /seedGifts/{giftId}", "match /notDeployed/{giftId}");
+  expect(without).not.toBe(rules);
+  const old = await initializeTestEnvironment({
+    projectId: "demo-devo-reflect-gifts-before",
+    firestore: { rules: without },
+  });
+  try {
+    await old.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "connections", "alice_bob"), {
+        members: ["alice", "bob"],
+        names: {},
+        createdAt: 1,
+      });
+    });
+    mockDb = old.authenticatedContext("alice", { email: "alice@example.com", email_verified: true }).firestore();
+    mockAuth.currentUser = { uid: "alice", email: "alice@example.com" };
+    await removeConnection((await loadConnections())[0]);
+    await deleteConnectionData("alice", "alice@example.com");
+  } finally {
+    await old.cleanup();
+  }
+});
+
 it("returns the seed when the receiver deletes their account", async () => {
   await sendFig();
   signIn("bob");
