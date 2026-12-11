@@ -59,12 +59,12 @@ There are 32 kinds of plant:
 
 - **19 trees and shrubs:** olive, fig, cedar, palm, pomegranate, almond,
   mustard, willow, oak, apple, cypress, myrtle, acacia, sycamore fig,
-  frankincense, myrrh, henna, grapevine and rainbow eucalyptus.
+  frankincense, myrrh, henna, grapevine and tamarisk.
 - **13 flowers and grasses:** lily, rose, sunflower, hyssop, wheat, barley, flax,
-  mint, rose of Sharon, saffron crocus, spikenard, aloe and passion flower.
+  mint, rose of Sharon, saffron crocus, spikenard and aloe.
 
-Some are rarer than others. 14 kinds are common, 10 uncommon, 6 rare and 2
-**ultra rare** (rainbow eucalyptus and passion flower). A random seed is common
+Some are rarer than others. 14 kinds are common, 10 uncommon, 5 rare and 2
+**ultra rare** (tamarisk and saffron crocus). A random seed is common
 about 70% of the time, uncommon 24.5%, rare 5% and ultra rare 0.5%, so each ultra
 rare plant is about 1 in 400.
 

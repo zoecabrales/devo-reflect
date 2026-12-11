@@ -126,7 +126,7 @@ export const SPECIES: readonly Species[] = [
   { id: "myrrh", name: "Myrrh", rarity: "common", kind: "tree", leaf: "#7f9a5c", accent: "#a8442e", seed: "#8a4a2c", form: "round", spread: 1.3, sprout: "pair", leafSize: [8, 4], blossom: "#f4e9c8" },
   { id: "henna", name: "Henna", rarity: "common", kind: "tree", leaf: "#5f9a4f", accent: "#7a3b52", seed: "#a8582f", form: "round", spread: 1.2, sprout: "pair", leafSize: [10, 5], blossom: "#f7efd2" },
   { id: "grapevine", name: "Grapevine", rarity: "rare", kind: "tree", leaf: "#5a9a45", accent: "#6a3d8f", seed: "#b9a07a", form: "round", spread: 1.3, sprout: "pair", leafSize: [12, 9] },
-  { id: "rainbow-eucalyptus", name: "Rainbow Eucalyptus", rarity: "ultra", kind: "tree", leaf: "#4f9a5c", accent: "#e8743a", seed: "#7a4fb0", form: "round", spread: 1, sprout: "pair", leafSize: [13, 4], blossom: "#fbfbf0" },
+  { id: "tamarisk", name: "Tamarisk", rarity: "ultra", kind: "tree", leaf: "#7fa58f", accent: "#e89ab5", seed: "#8a6a55", form: "round", spread: 1.5, sprout: "pair", leafSize: [9, 3], blossom: "#f2b8cc" },
   // ── Flowers ──
   { id: "lily", name: "Lily", rarity: "common", kind: "flower", leaf: "#5fa35a", accent: "#fff3dc", seed: "#d8c9a0", form: "flower", sprout: "fan", leafSize: [0, 0], bloom: "trumpet", centre: "#e8a92e" },
   { id: "rose", name: "Rose", rarity: "uncommon", kind: "flower", leaf: "#3f8a4a", accent: "#e04a68", seed: "#c9a383", form: "flower", sprout: "pair", leafSize: [10, 6], bloom: "cup", centre: "#a8203f" },
@@ -137,8 +137,7 @@ export const SPECIES: readonly Species[] = [
   { id: "flax", name: "Flax", rarity: "common", kind: "flower", leaf: "#7da57a", accent: "#6f93e0", seed: "#9a6a3c", form: "flower", sprout: "pair", leafSize: [11, 3], bloom: "cup", centre: "#f2e9a0" },
   { id: "mint", name: "Mint", rarity: "common", kind: "flower", leaf: "#4fa866", accent: "#c3a6e0", seed: "#7a5a3c", form: "flower", sprout: "pair", leafSize: [11, 7], bloom: "spike" },
   { id: "rose-of-sharon", name: "Rose of Sharon", rarity: "uncommon", kind: "flower", leaf: "#4a8f4a", accent: "#e59ac4", seed: "#8a6a4a", form: "flower", sprout: "pair", leafSize: [11, 7], bloom: "trumpet", centre: "#a8305a" },
-  { id: "saffron", name: "Saffron Crocus", rarity: "rare", kind: "flower", leaf: "#5f9a55", accent: "#9a6fd0", seed: "#b0742e", form: "flower", sprout: "fan", leafSize: [0, 0], bloom: "cup", centre: "#e0561f" },
+  { id: "saffron", name: "Saffron Crocus", rarity: "ultra", kind: "flower", leaf: "#5f9a55", accent: "#9a6fd0", seed: "#b0742e", form: "flower", sprout: "fan", leafSize: [0, 0], bloom: "cup", centre: "#e0561f" },
   { id: "spikenard", name: "Spikenard", rarity: "uncommon", kind: "flower", leaf: "#6a9a60", accent: "#d77aa8", seed: "#9a7a55", form: "flower", sprout: "pair", leafSize: [12, 5], bloom: "spike" },
   { id: "aloe", name: "Aloe", rarity: "rare", kind: "flower", leaf: "#6fa58a", accent: "#e8743a", seed: "#8a7a55", form: "flower", sprout: "fan", leafSize: [0, 0], bloom: "spike" },
-  { id: "passion-flower", name: "Passion Flower", rarity: "ultra", kind: "flower", leaf: "#4a8f55", accent: "#8a6ad8", seed: "#4a3a6a", form: "flower", sprout: "pair", leafSize: [12, 8], bloom: "daisy", centre: "#d8d84a" },
 ];

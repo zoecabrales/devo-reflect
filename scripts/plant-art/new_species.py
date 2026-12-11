@@ -128,12 +128,6 @@ SPECIES = {
         "countless long feathery plumes of bright rose-pink blossom covering the whole crown like pink clouds",
         "the bare twisted trunk and arching branches",
     ),
-    "lily-of-the-field": (
-        "scarlet crown anemone (Anemone coronaria)",
-        "A low clump of finely divided lacy green leaves with several straight stems, each carrying one large cup-shaped flower.",
-        "many large open brilliant scarlet red flowers, each with a white ring and a dense black centre",
-        "the same finely divided leaves and straight stems as in the reference, now all dry, drooping and brown, still a low herb and never a tree, with no woody trunk",
-    ),
 }
 
 # Extra plant.py arguments where the usual stage wording draws the wrong thing.
