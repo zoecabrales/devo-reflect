@@ -16,6 +16,7 @@ import {
 import { auth } from "./firebase";
 import { BRETHREN_ENABLED } from "@/src/constants/features";
 import { deleteConnectionData } from "./connections";
+import { deleteBoardData } from "./leaderboard";
 import { deviceWantedKey, turnOffThisDevice } from "./notifications";
 import { createUserProfile, deleteUserData } from "./firestore";
 import { clearDeviceMarks } from "./verseMarks";
@@ -121,6 +122,7 @@ export async function deleteAccount(currentPassword: string) {
     if (BRETHREN_ENABLED) {
       await deleteConnectionData(user.uid, user.email);
     }
+    await deleteBoardData(user.uid);
     await deleteUserData(user.uid);
   } catch (error) {
     throw Object.assign(

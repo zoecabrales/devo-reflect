@@ -1,4 +1,4 @@
-import { BRETHREN_ENABLED } from "@/src/constants/features";
+import { BRETHREN_ENABLED, LEADERBOARD_ENABLED } from "@/src/constants/features";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import {
@@ -13,7 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 // Update when the policy's wording changes. The Brethren parts only show
 // while that feature is switched on, so update the date again on the day
 // Brethren is switched on in production.
-const EFFECTIVE_DATE = "November 30, 2026";
+const EFFECTIVE_DATE = "December 11, 2026";
 const CONTACT_EMAIL = "jirehzoe@gmail.com";
 
 function Section({
@@ -92,6 +92,20 @@ export default function PrivacyPolicy() {
             available whenever you sign in.
           </Bullet>
           <Bullet>
+            Your garden — the plants you grow by reading and reflecting: their
+            kind, the day each was planted, how many days each has grown, the
+            day the garden was last watered, and the seeds you have collected.
+            It is stored in your account so it follows you between devices.
+          </Bullet>
+          {LEADERBOARD_ENABLED && (
+            <Bullet>
+              Faithfulness board — only if you join it: the name you choose to
+              show and which of the last 30 days you kept a devotion. Other
+              signed-in users can see both. Leaving the board or deleting your
+              account removes it.
+            </Bullet>
+          )}
+          <Bullet>
             Information kept only on your device — your last reading position
             (book and chapter). It is saved in your browser or phone and is not
             uploaded to our servers.
@@ -108,8 +122,9 @@ export default function PrivacyPolicy() {
           {BRETHREN_ENABLED && (
             <Bullet>
               Brethren — if you use this feature, the email addresses you send
-              Brethren requests to, the people you connect with, and the verses
-              and notes you choose to share with them.
+              Brethren requests to, the people you connect with, the verses and
+              notes you choose to share with them, and the plant seeds you send
+              them.
             </Bullet>
           )}
           <Body>
@@ -228,6 +243,11 @@ export default function PrivacyPolicy() {
                 other&apos;s shared verses.
               </Bullet>
               <Bullet>
+                When you send a plant seed to someone you are connected with,
+                they see your name and the kind of seed. The record of it is
+                deleted once the seed is accepted or returns to you.
+              </Bullet>
+              <Bullet>
                 Your journal entries, prayer requests, bookmarks, highlights,
                 reading plans, and memory verses are never visible to your
                 Brethren.
@@ -254,15 +274,16 @@ export default function PrivacyPolicy() {
             You can permanently delete your account and all associated data from
             Settings → Delete Account. This action is irreversible. Your journal
             entries, prayer requests, bookmarks, highlights, underlines, growth
-            calendar, reading plan progress, and memory verses are permanently
+            calendar, reading plan progress, memory verses, and garden are permanently
             removed from our servers, and the highlights, underlines, and
             reading position saved on that device are cleared.
           </Body>
           {BRETHREN_ENABLED && (
             <Body>
-              Your Brethren requests, connections, and shared verses are also
-              deleted, and you are removed from verses others have shared with
-              you.
+              Your Brethren requests, connections, shared verses, and the seeds
+              you sent are also deleted, you are removed from verses others have
+              shared with you, and seeds waiting for you go back to their
+              senders.
             </Body>
           )}
         </Section>
