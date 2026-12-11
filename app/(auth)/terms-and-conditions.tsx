@@ -1,4 +1,4 @@
-import { BRETHREN_ENABLED } from "@/src/constants/features";
+import { BRETHREN_ENABLED, LEADERBOARD_ENABLED } from "@/src/constants/features";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import {
@@ -10,9 +10,10 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// Update when the wording changes. The Brethren parts only show while that
-// feature is switched on, so update the date again when it goes live.
-const EFFECTIVE_DATE = "November 13, 2026";
+// Update when the wording changes. The Brethren and Faithfulness board parts
+// only show while those features are switched on, so update the date again
+// when one goes live.
+const EFFECTIVE_DATE = "December 11, 2026";
 const CONTACT_EMAIL = "jirehzoe@gmail.com";
 
 function Section({
@@ -88,9 +89,10 @@ export default function TermsAndConditions() {
         <Section title="2. Description of Service">
           <Body>
             Devo Reflect is a personal devotional application that provides
-            access to the Bible (American Standard Version), journaling, prayer
-            tracking, bookmarks, verse highlights, and a growth calendar. The
-            app is intended for personal spiritual growth and reflection.
+            access to the Bible in several versions, journaling, prayer
+            tracking, bookmarks, verse highlights, a growth calendar, and a
+            garden that grows with your daily devotion. The app is intended for
+            personal spiritual growth and reflection.
           </Body>
         </Section>
 
@@ -116,9 +118,18 @@ export default function TermsAndConditions() {
             app, you grant us a limited license to store and display your
             content solely for the purpose of providing the service to you
             {BRETHREN_ENABLED
-              ? ", and, for verses and notes you choose to share through Brethren, to display them to the people you are connected with."
+              ? ", and, for verses and notes you choose to share through Brethren, to display them to the people you are connected with. When you send a plant seed to someone you are connected with, they see your name and the kind of seed."
               : "."}
           </Body>
+          {LEADERBOARD_ENABLED && (
+            <Body>
+              The Faithfulness board is optional. If you join it, you allow us
+              to show the name you choose and how many of the last 30 days you
+              kept a devotion to other signed-in users. You can leave it at any
+              time. We may remove a name from the board, and keep an account
+              off it, if the name or its use breaks these terms.
+            </Body>
+          )}
           <Body>
             You are solely responsible for the content you create. You agree not
             to enter content that is unlawful, harmful, or violates the rights
@@ -151,6 +162,17 @@ export default function TermsAndConditions() {
               <Bullet>
                 Use shared verses or notes to harass, threaten, or mislead
                 other users.
+              </Bullet>
+            </>
+          )}
+          {LEADERBOARD_ENABLED && (
+            <>
+              <Bullet>
+                Show a Faithfulness board name that is offensive or misleading,
+                or that impersonates someone else.
+              </Bullet>
+              <Bullet>
+                Tamper with how the app counts your devotion days.
               </Bullet>
             </>
           )}
