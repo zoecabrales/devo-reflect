@@ -235,23 +235,31 @@ describe("mostInNeed", () => {
 });
 
 describe("pickSpecies", () => {
-  it("draws about 70% common, 25% uncommon and 5% rare", () => {
+  it("draws about 70% common, 24.5% uncommon, 5% rare and 0.5% ultra rare", () => {
     // A fixed sequence of numbers spread evenly over 0..1, used in pairs
     let i = 0;
     const random = () => ((i++ * 0.6180339887) % 1);
-    const counts = { common: 0, uncommon: 0, rare: 0 };
+    const counts = { common: 0, uncommon: 0, rare: 0, ultra: 0 };
     for (let n = 0; n < 4000; n++) {
       const id = pickSpecies(random);
       counts[SPECIES.find((s) => s.id === id)!.rarity]++;
     }
     expect(counts.common / 4000).toBeCloseTo(0.7, 1);
-    expect(counts.uncommon / 4000).toBeCloseTo(0.25, 1);
+    expect(counts.uncommon / 4000).toBeCloseTo(0.245, 1);
     expect(counts.rare / 4000).toBeCloseTo(0.05, 1);
+    expect(counts.ultra / 4000).toBeCloseTo(0.005, 2);
+  });
+
+  it("keeps ultra rare to one tree and one flower, behind the last 0.5%", () => {
+    const ultra = SPECIES.filter((s) => s.rarity === "ultra");
+    expect(ultra.map((s) => s.kind).sort()).toEqual(["flower", "tree"]);
+    const rolls = [0.996, 0];
+    expect(pickSpecies(() => rolls.shift()!)).toBe(ultra[0].id);
   });
 
   it("can reach every species", () => {
     const seen = new Set<string>();
-    for (let a = 0; a < 1; a += 0.01)
+    for (let a = 0; a < 1; a += 0.002)
       for (let b = 0; b < 1; b += 0.05) {
         const rolls = [a, b];
         seen.add(pickSpecies(() => rolls.shift() ?? 0));

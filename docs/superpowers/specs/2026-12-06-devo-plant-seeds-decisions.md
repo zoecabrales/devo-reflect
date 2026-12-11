@@ -36,7 +36,12 @@ barley, fig and sycamore fig).
 |---|---|
 | Common (14) | wheat, barley*, mustard, fig, olive, myrrh*, palm, flax*, mint*, hyssop, henna*, oak*, sunflower, lily |
 | Uncommon (10) | pomegranate, almond, rose, apple*, cypress*, myrtle*, spikenard*, sycamore fig*, rose of Sharon*, frankincense* |
-| Rare (6) | cedar, willow*, grapevine*, saffron crocus*, acacia*, aloe* |
+| Rare (5) | cedar, willow*, grapevine*, acacia*, aloe* |
+| Ultra rare (2) | tamarisk*, saffron crocus* |
+
+Ultra rare was added before release: one tree and one flower that stand out.
+A random draw is now 70% common, 24.5% uncommon, 5% rare and 0.5% ultra rare;
+an ultra rare plant gives one seed every 56 growth days, even the tree.
 
 The rare tier holds the most striking drawings (changed before release: willow,
 grapevine, saffron crocus and acacia moved in; frankincense, myrrh, henna and
