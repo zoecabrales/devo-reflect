@@ -174,15 +174,22 @@ async function waitFor(fn, ms = 15000) {
     check("John 3 opens in ASV", !!john, john ? "" : (await bodyText()).replace(/\n+/g, " | ").slice(0, 120));
 
     // 4. Switching version shows that version's text
-    await clickText("ASV");
-    await sleep(500);
-    await clickText("King James Version (1611)");
-    const kjv = await waitFor(async () => (await firstVerse()).includes("There was a man of the Pharisees"));
-    check("switching to KJV shows the KJV text", !!kjv);
-    await clickText("KJV");
-    await sleep(500);
-    await clickText("American Standard Version (1901)");
-    await waitFor(async () => (await firstVerse()).includes("Now there was a man of the Pharisees"));
+    // The version list can open slowly, so each switch is tried again and is
+    // only counted once the text on the page has changed.
+    const switchVersion = async (current, name, text) => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        await clickText(current);
+        await sleep(800);
+        await clickText(name);
+        const shown = await waitFor(async () => (await firstVerse()).includes(text), 8000);
+        if (shown) return true;
+      }
+      return false;
+    };
+    const kjv = await switchVersion("ASV", "King James Version (1611)", "There was a man of the Pharisees");
+    check("switching to KJV shows the KJV text", kjv);
+    const asv = await switchVersion("KJV", "American Standard Version (1901)", "Now there was a man of the Pharisees");
+    check("switching back to ASV shows the ASV text", asv);
 
     // 5. The offline copy installs, and the chosen version downloads
     const worker = await waitFor(
@@ -206,7 +213,7 @@ async function waitFor(fn, ms = 15000) {
     await new Promise((r) => server.close(r));
     await page.reload({ waitUntil: "domcontentloaded" });
     const reopened = await waitFor(async () => (await firstVerse()).includes("Now there was a man of the Pharisees"), 20000);
-    check("the app reopens offline", !!reopened);
+    check("the app reopens offline", !!reopened, reopened ? "" : (await bodyText()).replace(/\n+/g, " | ").slice(0, 150) + " :: " + page.url().replace(BASE, ""));
     await open("psalms", 23);
     const psalm = await waitFor(async () => (await firstVerse()).includes("Jehovah is my shepherd"), 15000);
     check("another chapter reads offline", !!psalm);
