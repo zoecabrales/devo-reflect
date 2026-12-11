@@ -20,6 +20,7 @@ import { deleteBoardData } from "./leaderboard";
 import { deviceWantedKey, turnOffThisDevice } from "./notifications";
 import { createUserProfile, deleteUserData } from "./firestore";
 import { clearDeviceMarks } from "./verseMarks";
+import { journalDraftKey } from "./journalDraft";
 
 // Left on devices by the old 10-minute idle sign-out (removed: people now
 // stay signed in until they sign out). Cleared on sign-out and account
@@ -130,9 +131,14 @@ export async function deleteAccount(currentPassword: string) {
     );
   }
   await deleteUser(user);
-  // Data kept on this device (highlights, reading position, daily verse)
+  // Data kept on this device (highlights, reading position, daily verse,
+  // an unsaved journal entry)
   await clearDeviceMarks(user.uid);
-  await AsyncStorage.multiRemove([...DEVICE_DATA_KEYS, deviceWantedKey(user.uid)]);
+  await AsyncStorage.multiRemove([
+    ...DEVICE_DATA_KEYS,
+    deviceWantedKey(user.uid),
+    journalDraftKey(user.uid),
+  ]);
 }
 
 /** On-device keys holding a user's data, cleared when their account is deleted. */
