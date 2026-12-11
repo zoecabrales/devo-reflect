@@ -5,7 +5,7 @@
 // person. The server checks the action really happened and was done by the
 // caller (so the endpoint can't be used to send arbitrary notifications),
 // sends each notification only once, and only to people who turned on
-// Brethren notifications. It always answers { ok: true } so the caller
+// Brethren notifications. A share only notifies the author's connections. It always answers { ok: true } so the caller
 // can't tell whether an email address has an account.
 //
 // "test" sends a test notification to the caller's own devices and reports
@@ -27,6 +27,22 @@ const fail = (status: number, error: string) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
+
+/**
+ * The people in a share's visibleTo who are connected to its author. The app
+ * writes that list, and the rules can't check each entry, so it isn't
+ * trusted here.
+ */
+async function connectedTo(uid: string, visibleTo: unknown): Promise<string[]> {
+  const others = [...new Set(Array.isArray(visibleTo) ? visibleTo : [])].filter(
+    (o): o is string => typeof o === "string" && o !== "" && !o.includes("/"),
+  );
+  const connections = adminDb().collection("connections");
+  const found = await Promise.all(
+    others.map((o) => connections.doc([uid, o].sort().join("_")).get()),
+  );
+  return others.filter((_, i) => found[i].exists);
+}
 
 /** Who to notify, and what to say, for an action by `uid`; null if none. */
 export async function recipientsFor(
@@ -73,7 +89,7 @@ export async function recipientsFor(
   const verses: number[] = s.verses?.length ? s.verses : [s.verse];
   const ref = `${s.bookLabel} ${s.chapter}:${formatVerseNumbers(verses)}`;
   return {
-    to: s.visibleTo ?? [],
+    to: await connectedTo(uid, s.visibleTo),
     message: {
       title: `${s.authorName} shared a verse`,
       body: s.note ? `${ref}: “${s.note}”` : ref,

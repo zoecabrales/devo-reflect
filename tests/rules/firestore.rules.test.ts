@@ -9,12 +9,18 @@ import {
   RulesTestEnvironment,
 } from "@firebase/rules-unit-testing";
 import {
+  collection,
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
   setDoc,
   setLogLevel,
   updateDoc,
+  where,
 } from "firebase/firestore";
 import { readFileSync } from "fs";
 import { resolve } from "path";
@@ -286,6 +292,22 @@ describe("sharedVerses", () => {
     await assertSucceeds(getDoc(ref(as(ALICE))));
     await assertSucceeds(getDoc(ref(as(BOB))));
     await assertFails(getDoc(ref(as(CAROL))));
+  });
+
+  it("lets a reader list the shares from chosen authors", async () => {
+    await seed("sharedVerses/s1", share());
+    const feed = (db: ReturnType<typeof as>, reader: string) =>
+      getDocs(
+        query(
+          collection(db, "sharedVerses"),
+          where("visibleTo", "array-contains", reader),
+          where("authorId", "in", ["alice", "dave"]),
+          orderBy("createdAt", "desc"),
+          limit(5),
+        ),
+      );
+    await assertSucceeds(feed(as(BOB), "bob"));
+    await assertFails(feed(as(CAROL), "bob"));
   });
 
   it("lets a reader remove only themselves", async () => {

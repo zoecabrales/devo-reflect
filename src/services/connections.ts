@@ -290,9 +290,13 @@ export async function shareVerse(input: {
   return connections.length;
 }
 
+/** Firestore's limit on the values in one "in" filter. */
+const IN_MAX = 30;
+
 /**
  * Recent verses shared with you, newest first, from people you're still
- * connected to.
+ * connected to. Asks for your connections' shares only, so other people's
+ * can't take up room in the list.
  */
 export async function loadSharedWithMe(
   max = 10,
@@ -300,22 +304,50 @@ export async function loadSharedWithMe(
   known?: Connection[],
 ): Promise<SharedVerse[]> {
   const self = me();
-  const [snap, connections] = await Promise.all([
-    getDocs(
-      query(
-        sharesCol(),
-        where("visibleTo", "array-contains", self.uid),
-        orderBy("createdAt", "desc"),
-        limit(max * 2),
+  const authors = (known ?? (await loadConnections())).map((c) => c.uid);
+  if (authors.length === 0) return [];
+  const toShare = (d: QueryDocumentSnapshot) => ({
+    id: d.id,
+    ...(d.data() as Omit<SharedVerse, "id">),
+  });
+  const sharedWithMe = where("visibleTo", "array-contains", self.uid);
+  const newestFirst = orderBy("createdAt", "desc");
+
+  const groups: string[][] = [];
+  for (let i = 0; i < authors.length; i += IN_MAX) {
+    groups.push(authors.slice(i, i + IN_MAX));
+  }
+  try {
+    const snaps = await Promise.all(
+      groups.map((group) =>
+        getDocs(
+          query(
+            sharesCol(),
+            sharedWithMe,
+            where("authorId", "in", group),
+            newestFirst,
+            limit(max),
+          ),
+        ),
       ),
-    ),
-    known ?? loadConnections(),
-  ]);
-  const current = new Set(connections.map((c) => c.uid));
-  return snap.docs
-    .map((d) => ({ id: d.id, ...(d.data() as Omit<SharedVerse, "id">) }))
-    .filter((s) => current.has(s.authorId))
-    .slice(0, max);
+    );
+    return snaps
+      .flatMap((snap) => snap.docs.map(toShare))
+      .sort((a, b) => b.createdAt - a.createdAt)
+      .slice(0, max);
+  } catch (e) {
+    // The index for the query above isn't deployed or is still building:
+    // take the newest shares and drop the ones from other people
+    if ((e as { code?: string }).code !== "failed-precondition") throw e;
+    const snap = await getDocs(
+      query(sharesCol(), sharedWithMe, newestFirst, limit(max * 2)),
+    );
+    const current = new Set(authors);
+    return snap.docs
+      .map(toShare)
+      .filter((s) => current.has(s.authorId))
+      .slice(0, max);
+  }
 }
 
 /** Verses you shared, newest first. */

@@ -184,6 +184,7 @@ describe("/api/notify", () => {
       authorId: "alice", authorName: "Alice", bookLabel: "Psalms", chapter: 23,
       verse: 1, verses: [1, 2, 3], note: "", visibleTo: ["bob", "carol"],
     });
+    mockStore.set("connections/alice_carol", { members: ["alice", "carol"] });
   });
 
   it("needs a signed-in caller and a known action", async () => {
@@ -221,6 +222,38 @@ describe("/api/notify", () => {
     expect(mockSent).toEqual([
       { uid: "bob", title: "Alice shared a verse", body: "Psalms 23:1–3" },
     ]);
+  });
+
+  it("tells only the author's connections about a share", async () => {
+    brethrenOn("bob");
+    brethrenOn("dave"); // listed on the share, but not connected to alice
+    mockStore.set("connections/carol_dave", { members: ["carol", "dave"] });
+    mockStore.set("sharedVerses/s2", {
+      authorId: "alice", authorName: "Alice", bookLabel: "John", chapter: 3,
+      verse: 16, note: "", visibleTo: ["bob", "dave"],
+    });
+    await notify("alice", { type: "share", id: "s2" });
+    expect(mockSent.map((m) => m.uid)).toEqual(["bob"]);
+  });
+
+  it("finds a connection whichever of the two uids sorts first", async () => {
+    brethrenOn("alice");
+    mockStore.set("sharedVerses/s3", {
+      authorId: "bob", authorName: "Bob", bookLabel: "John", chapter: 3,
+      verse: 16, note: "", visibleTo: ["alice"],
+    });
+    await notify("bob", { type: "share", id: "s3" });
+    expect(mockSent.map((m) => m.uid)).toEqual(["alice"]);
+  });
+
+  it("skips repeated and malformed recipients", async () => {
+    brethrenOn("bob");
+    mockStore.set("sharedVerses/s4", {
+      authorId: "alice", authorName: "Alice", bookLabel: "John", chapter: 3,
+      verse: 16, note: "", visibleTo: ["bob", "bob", "", 7, null, "a/b"],
+    });
+    await notify("alice", { type: "share", id: "s4" });
+    expect(mockSent.map((m) => m.uid)).toEqual(["bob"]);
   });
 
   it("stays quiet for an email with no account", async () => {
