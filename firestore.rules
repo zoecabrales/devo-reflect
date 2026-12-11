@@ -67,6 +67,54 @@ service cloud.firestore {
              request.resource.data.requesterId + "_" + myEmail()));
     }
 
+    // A plant seed on its way from one connection to another. It is deleted
+    // when it lands in a pouch (the receiver's on accepting, or back in the
+    // sender's). The receiver can only mark it declined, and cannot delete a
+    // declined seed that is on its way back.
+    match /seedGifts/{giftId} {
+      allow create: if verified()
+        && request.resource.data.keys().hasOnly(
+             ["fromUid", "fromName", "toUid", "species", "status", "createdAt"])
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid != request.auth.uid
+        && request.resource.data.fromName is string
+        && request.resource.data.fromName.size() <= 100
+        && request.resource.data.species is string
+        && request.resource.data.species.size() > 0
+        && request.resource.data.species.size() <= 40
+        && request.resource.data.status == "pending"
+        && request.resource.data.createdAt is int
+        // Connected: the connection id is the two uids in order
+        && (exists(/databases/$(database)/documents/connections/$(
+              request.auth.uid + "_" + request.resource.data.toUid))
+            || exists(/databases/$(database)/documents/connections/$(
+              request.resource.data.toUid + "_" + request.auth.uid)));
+      // A gift that is gone reads as empty, so a transaction can tell
+      allow get: if verified()
+        && (resource == null
+            || resource.data.fromUid == request.auth.uid
+            || resource.data.toUid == request.auth.uid);
+      allow list: if verified()
+        && (resource.data.fromUid == request.auth.uid
+            || resource.data.toUid == request.auth.uid);
+      allow update: if verified()
+        && resource.data.toUid == request.auth.uid
+        && resource.data.status == "pending"
+        && request.resource.data.status == "declined"
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(["status"]);
+      // Accepting needs the two to still be connected
+      allow delete: if verified()
+        && (resource.data.fromUid == request.auth.uid
+            || (resource.data.toUid == request.auth.uid
+                && resource.data.status == "pending"
+                && (exists(/databases/$(database)/documents/connections/$(
+                      request.auth.uid + "_" + resource.data.fromUid))
+                    || exists(/databases/$(database)/documents/connections/$(
+                      resource.data.fromUid + "_" + request.auth.uid)))));
+    }
+
     // A verse shared with the author's connections at the time of sharing
     // (visibleTo). Readers can only remove themselves from visibleTo (when a
     // connection is removed); the author can edit visibleTo or delete it.

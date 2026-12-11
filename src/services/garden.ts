@@ -15,6 +15,7 @@ import {
   getDoc,
   runTransaction,
   serverTimestamp,
+  type Transaction,
 } from "firebase/firestore";
 import { reportError } from "./errorReports";
 import { db } from "./firebase";
@@ -24,8 +25,14 @@ import { db } from "./firebase";
 // Health and stage are never stored; they are worked out from lastWateredOn
 // and growthDays when shown. `pouch` and the per-plant seed fields were added
 // later and are missing from older documents.
-function gardenDoc(uid: string) {
+export function gardenDoc(uid: string) {
   return doc(db, "users", uid, "garden", "main");
+}
+
+/** Saves a garden as part of a transaction. */
+export function writeGarden(tx: Transaction, uid: string, garden: Garden): void {
+  // merge: a later version may keep more fields in this document
+  tx.set(gardenDoc(uid), { ...garden, updatedAt: serverTimestamp() }, { merge: true });
 }
 
 /** Waterings that could not be saved (offline), as "YYYY-MM-DD" keys. */
@@ -75,12 +82,7 @@ export async function syncGarden(uid: string, today?: string): Promise<boolean> 
       const current = parseGarden((await tx.get(ref)).data());
       const result = waterAll(current, dates, Math.random);
       if (result.watered.length > 0 && result.garden) {
-        // merge: a later version may keep more fields in this document
-        tx.set(
-          ref,
-          { ...result.garden, updatedAt: serverTimestamp() },
-          { merge: true },
-        );
+        writeGarden(tx, uid, result.garden);
       }
       return {
         watered: result.watered,
@@ -137,8 +139,7 @@ async function changeGarden(
   const ref = gardenDoc(uid);
   return runTransaction(db, async (tx) => {
     const next = change(parseGarden((await tx.get(ref)).data()));
-    // merge: a later version may keep more fields in this document
-    if (next) tx.set(ref, { ...next, updatedAt: serverTimestamp() }, { merge: true });
+    if (next) writeGarden(tx, uid, next);
     return next;
   });
 }

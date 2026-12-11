@@ -1,3 +1,4 @@
+import { BRETHREN_ENABLED } from "@/src/constants/features";
 import { useAppTheme } from "@/src/contexts/ThemeContext";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
@@ -7,6 +8,7 @@ import { stageFor, stageNameFor, statusLine } from "./gardenRules";
 import { collectBlockedBy, seedStateOf } from "./gardenSeeds";
 import { PlantArt } from "./PlantArt";
 import { PlantShareSheet } from "./PlantShareSheet";
+import { SeedChoice, SeedGiftList } from "./GiftViews";
 import { useGarden } from "./useGarden";
 
 const speciesOf = (id: string | undefined) => SPECIES.find((s) => s.id === id);
@@ -17,16 +19,34 @@ const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
  * Growth tab: the user's garden. The chosen plant is shown large with its
  * species, stage, days of growth, a status line and any seed it has to give.
  * Below it are the five spots of the garden and the seed pouch. A dead
- * garden offers "Plant a new seed".
+ * garden offers "Plant a new seed". With Brethren on, seeds can be given and
+ * received.
  */
 export function GardenCard() {
   const { theme } = useAppTheme();
-  const { garden, health, pouch, today, loaded, replant, collect, plant, trade } = useGarden();
+  const {
+    garden,
+    health,
+    pouch,
+    today,
+    loaded,
+    replant,
+    collect,
+    plant,
+    trade,
+    gifts,
+    send,
+    accept,
+    decline,
+    takeBack,
+  } = useGarden();
   const [busy, setBusy] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [confirmTrade, setConfirmTrade] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // The pouch seed tapped, waiting for "Plant" or "Gift"
+  const [picked, setPicked] = useState<{ index: number; species: string } | null>(null);
 
   if (!loaded) return null;
 
@@ -48,6 +68,7 @@ export function GardenCard() {
     } finally {
       setBusy(false);
       setConfirmTrade(false);
+      setPicked(null);
     }
   }
 
@@ -60,6 +81,13 @@ export function GardenCard() {
   else if (seed && !seed.ready) seedLine = `Next seed in ${days(seed.daysLeft)} of growth`;
 
   const outline = [styles.button, styles.outline, { borderColor: theme.border }];
+
+  const pickedSeed = picked && pouch[picked.index] === picked.species ? picked : null;
+  const plantFromPouch = (index: number, species: string) =>
+    run(
+      () => plant(index),
+      `${speciesOf(species)?.name ?? "Seed"} planted. It grows with your next watering.`,
+    );
 
   return (
     <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
@@ -138,6 +166,20 @@ export function GardenCard() {
         </View>
       </View>
 
+      <SeedGiftList
+        gifts={gifts}
+        pouchFull={pouch.length >= POUCH_SIZE}
+        busy={busy}
+        theme={theme}
+        onAccept={(id, species) =>
+          run(() => accept(id), `${speciesOf(species)?.name ?? "A"} seed added to your pouch.`)
+        }
+        onDecline={(id) => run(() => decline(id), "Declined. The seed goes back to them.")}
+        onTakeBack={(id, species) =>
+          run(() => takeBack(id), `${speciesOf(species)?.name ?? "The"} seed is back in your pouch.`)
+        }
+      />
+
       {(plants.length > 0 || pouch.length > 0) && (
         <>
           {/* The five spots */}
@@ -200,12 +242,19 @@ export function GardenCard() {
                       <Pressable
                         key={`${id}-${i}`}
                         onPress={() =>
-                          run(() => plant(i), `${sp?.name ?? "Seed"} planted. It grows with your next watering.`)
+                          BRETHREN_ENABLED
+                            ? setPicked({ index: i, species: id })
+                            : plantFromPouch(i, id)
                         }
-                        disabled={busy || !hasRoom}
+                        disabled={busy || (!BRETHREN_ENABLED && !hasRoom)}
                         accessibilityRole="button"
-                        accessibilityLabel={`${sp?.name ?? "Unknown"} seed, ${sp ? RARITY_LABEL[sp.rarity] : ""}${hasRoom ? ". Plant it." : ""}`}
-                        style={[styles.seed, { borderColor: theme.border }, !hasRoom && styles.dim]}
+                        accessibilityState={{ selected: pickedSeed?.index === i }}
+                        accessibilityLabel={`${sp?.name ?? "Unknown"} seed, ${sp ? RARITY_LABEL[sp.rarity] : ""}${BRETHREN_ENABLED ? ". Plant or gift it." : hasRoom ? ". Plant it." : ""}`}
+                        style={[
+                          styles.seed,
+                          { borderColor: pickedSeed?.index === i ? theme.primary : theme.border },
+                          !BRETHREN_ENABLED && !hasRoom && styles.dim,
+                        ]}
                       >
                         <View style={[styles.seedDot, { backgroundColor: sp?.seed ?? "#b9a27a" }]} />
                         <View>
@@ -220,12 +269,33 @@ export function GardenCard() {
                     );
                   })}
                 </View>
+                {pickedSeed && (
+                  <SeedChoice
+                    key={`${pickedSeed.index}-${pickedSeed.species}`}
+                    species={pickedSeed.species}
+                    canPlant={hasRoom}
+                    busy={busy}
+                    theme={theme}
+                    onPlant={() => plantFromPouch(pickedSeed.index, pickedSeed.species)}
+                    onGift={(to) =>
+                      run(
+                        () => send(to.uid, pickedSeed.index, pickedSeed.species),
+                        `${speciesOf(pickedSeed.species)?.name ?? "The"} seed sent to ${to.name}.`,
+                      )
+                    }
+                    onCancel={() => setPicked(null)}
+                  />
+                )}
                 <Text style={[styles.detail, { color: theme.textSecondary }]}>
                   {dead
                     ? "Clear the garden with “Plant a new seed” before planting from your pouch."
-                    : hasRoom
-                      ? "Tap a seed to plant it in an empty spot."
-                      : "Your garden is full."}
+                    : BRETHREN_ENABLED
+                      ? hasRoom
+                        ? "Tap a seed to plant it or give it away."
+                        : "Your garden is full. Tap a seed to give it away."
+                      : hasRoom
+                        ? "Tap a seed to plant it in an empty spot."
+                        : "Your garden is full."}
                 </Text>
                 {pouch.length >= POUCH_SIZE && (
                   <Pressable
@@ -323,12 +393,14 @@ const styles = StyleSheet.create({
   },
   spots: {
     flexDirection: "row",
-    flexWrap: "wrap",
     gap: 8,
   },
   spot: {
-    width: 64,
-    height: 64,
+    // All five stay in one row, shrinking together on a narrow phone
+    flexGrow: 1,
+    flexBasis: 0,
+    maxWidth: 64,
+    aspectRatio: 1,
     borderRadius: 12,
     borderWidth: 1,
     alignItems: "center",
