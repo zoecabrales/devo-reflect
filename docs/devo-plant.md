@@ -54,12 +54,18 @@ stage follows from the days of growth:
 | 100 | Great tree | Full bloom |
 | 180 | Fruit-bearing | Flourishing |
 
-There are 12 kinds of plant. The trees are olive, fig, cedar, palm, pomegranate,
-almond and mustard. The flowers are lily, rose, sunflower, hyssop and wheat.
-Some are rarer than others: about 70% of random seeds are common, 25% uncommon
-and 5% rare.
+There are 30 kinds of plant:
 
-![Every kind of plant at every stage](devo-plant/healthy.jpg)
+- **18 trees and shrubs:** olive, fig, cedar, palm, pomegranate, almond,
+  mustard, willow, oak, apple, cypress, myrtle, acacia, sycamore fig,
+  frankincense, myrrh, henna and grapevine.
+- **12 flowers and grasses:** lily, rose, sunflower, hyssop, wheat, barley, flax,
+  mint, rose of Sharon, saffron crocus, spikenard and aloe.
+
+Some are rarer than others. 14 kinds are common, 10 uncommon and 6 rare, and
+a random seed is common about 70% of the time, uncommon 25% and rare 5%.
+
+![The first twelve kinds of plant at every stage](devo-plant/healthy.jpg)
 
 ## 4. Don't let it dry out
 
