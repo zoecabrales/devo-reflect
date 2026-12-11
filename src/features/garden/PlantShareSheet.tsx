@@ -20,6 +20,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { PlantArtUnavailable } from "./plantArtData";
 import { publicUrl, renderPlantImage } from "./plantImage";
 import { canMakePlantVideo, renderPlantVideo } from "./plantVideo";
 import {
@@ -58,6 +59,8 @@ export function PlantShareSheet({
   const [progress, setProgress] = useState({ key: "", done: 0 });
   const [preview, setPreview] = useState<{ url: string; blob: Blob; key: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // What could not be made because the plant's artwork did not download
+  const [noArtKey, setNoArtKey] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const { height: windowHeight } = useWindowDimensions();
   const renderId = useRef(0);
@@ -112,9 +115,11 @@ export function PlantShareSheet({
           return { url: objectUrl, blob, key };
         });
       })
-      .catch(() => {
+      .catch((error) => {
         if (id !== renderId.current) return;
-        if (kind === "video") {
+        // A picture would need the same artwork, so do not fall back to it
+        if (error instanceof PlantArtUnavailable) setNoArtKey(key);
+        else if (kind === "video") {
           // Fall back to the picture rather than leave the sheet empty
           setVideoOk(false);
           setChosen(null);
@@ -127,6 +132,7 @@ export function PlantShareSheet({
     if (preview) URL.revokeObjectURL(preview.url);
     setPreview(null);
     setMessage(null);
+    setNoArtKey("");
     setChosen(null);
     onClose();
   }
@@ -208,7 +214,12 @@ export function PlantShareSheet({
         {CAN_MAKE_IMAGES ? (
           <>
             <View style={[styles.previewWrap, { height: previewH }]}>
-              {!preview || (isVideo && !previewReady) ? (
+              {noArtKey === key && !previewReady ? (
+                <Text style={[styles.message, { color: theme.textSecondary }]}>
+                  The plant’s artwork could not be downloaded. Check your connection, then close
+                  this and open it again.
+                </Text>
+              ) : !preview || (isVideo && !previewReady) ? (
                 <>
                   <ActivityIndicator color={theme.textSecondary} />
                   {isVideo && (

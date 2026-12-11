@@ -20,9 +20,10 @@ export function GardenMini() {
   const title = plant
     ? `${SPECIES.find((s) => s.id === plant.species)?.name ?? "Plant"} · ${stageNameFor(plant.species, plant.growthDays)}`
     : "Your seed is waiting";
+  const more = garden && garden.plants.length > 1 ? ` · ${garden.plants.length} plants` : "";
   const subtitle =
     plant && garden
-      ? statusLine(garden.lastWateredOn, today)
+      ? `${statusLine(garden.lastWateredOn, today)}${more}`
       : "Read or journal today to plant it";
 
   return (

@@ -1,101 +1,266 @@
 import { useAppTheme } from "@/src/contexts/ThemeContext";
+import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { SPECIES } from "./gardenConstants";
+import { GARDEN_SIZE, POUCH_SIZE, SPECIES } from "./gardenConstants";
 import { stageFor, stageNameFor, statusLine } from "./gardenRules";
+import { collectBlockedBy, seedStateOf } from "./gardenSeeds";
 import { PlantArt } from "./PlantArt";
 import { PlantShareSheet } from "./PlantShareSheet";
 import { useGarden } from "./useGarden";
 
+const speciesOf = (id: string | undefined) => SPECIES.find((s) => s.id === id);
+const RARITY_LABEL = { common: "Common", uncommon: "Uncommon", rare: "Rare" } as const;
+const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+
 /**
- * Growth tab: the user's plant with its species, stage, days of growth and
- * a status line. A dead plant offers "Plant a new seed".
+ * Growth tab: the user's garden. The chosen plant is shown large with its
+ * species, stage, days of growth, a status line and any seed it has to give.
+ * Below it are the five spots of the garden and the seed pouch. A dead
+ * garden offers "Plant a new seed".
  */
 export function GardenCard() {
   const { theme } = useAppTheme();
-  const { garden, health, today, loaded, replant } = useGarden();
+  const { garden, health, pouch, today, loaded, replant, collect, plant, trade } = useGarden();
   const [busy, setBusy] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [confirmTrade, setConfirmTrade] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
 
   if (!loaded) return null;
 
-  const plant = garden?.plants[0];
-  const stage = stageFor(plant?.growthDays ?? 0);
-  const speciesName =
-    SPECIES.find((s) => s.id === plant?.species)?.name ?? "Seed";
+  const plants = garden?.plants ?? [];
+  const shown = plants.find((p) => p.id === chosenId) ?? plants[0];
+  const stage = stageFor(shown?.growthDays ?? 0);
+  const dead = health === "dead";
+  const hasRoom = plants.length < GARDEN_SIZE && !dead;
 
-  async function handleReplant() {
+  /** Runs a garden change; `done` is the note to show when it worked. */
+  async function run(change: () => Promise<boolean>, done: string) {
     setBusy(true);
+    setNote(null);
     try {
-      await replant();
+      setNote((await change()) ? done : "That is no longer possible. Your garden was refreshed.");
     } catch (error) {
-      console.warn("Failed to clear the garden:", error);
+      console.warn("Garden change failed:", error);
+      setNote("Could not save. Check your connection and try again.");
     } finally {
       setBusy(false);
+      setConfirmTrade(false);
     }
   }
 
+  // The seed the shown plant has to give, and what stands in the way
+  const seed = shown && garden && !dead ? seedStateOf(shown) : null;
+  const blocked = garden ? collectBlockedBy(garden, today) : null;
+  let seedLine: string | null = null;
+  if (seed?.ready && blocked === "unhealthy") seedLine = "Water it back to health to collect its seed";
+  else if (seed?.ready && blocked === "full") seedLine = "Your pouch is full. Plant or trade seeds to collect more";
+  else if (seed && !seed.ready) seedLine = `Next seed in ${days(seed.daysLeft)} of growth`;
+
+  const outline = [styles.button, styles.outline, { borderColor: theme.border }];
+
   return (
-    <View
-      style={[
-        styles.card,
-        { backgroundColor: theme.surface, borderColor: theme.border },
-      ]}
-    >
-      <PlantArt
-        species={plant?.species ?? SPECIES[0].id}
-        stage={stage.index}
-        health={health ?? "healthy"}
-      />
-      <View style={styles.body}>
-        {plant && garden && health ? (
-          <>
-            <Text style={[styles.title, { color: theme.text }]}>
-              {speciesName}
-            </Text>
-            <Text style={[styles.detail, { color: theme.textSecondary }]}>
-              {stageNameFor(plant.species, plant.growthDays)} · {plant.growthDays}{" "}
-              {plant.growthDays === 1 ? "day" : "days"} of growth
-            </Text>
-            <Text style={[styles.status, { color: theme.text }]}>
-              {statusLine(garden.lastWateredOn, today)}
-            </Text>
-            {health === "dead" && (
-              <Pressable
-                onPress={handleReplant}
-                disabled={busy}
-                accessibilityRole="button"
-                style={[styles.button, { backgroundColor: theme.primary }]}
-              >
-                <Text style={[styles.buttonText, { color: theme.primaryText }]}>
-                  Plant a new seed
-                </Text>
-              </Pressable>
-            )}
-            <Pressable
-              onPress={() => setSharing(true)}
-              accessibilityRole="button"
-              style={[styles.button, styles.outline, { borderColor: theme.border }]}
-            >
-              <Text style={[styles.buttonText, { color: theme.text }]}>Share</Text>
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <Text style={[styles.title, { color: theme.text }]}>
-              Your seed is waiting
-            </Text>
-            <Text style={[styles.detail, { color: theme.textSecondary }]}>
-              Read or journal today to plant it. Water it each day and it
-              grows. Leave it for 15 days and it dies.
-            </Text>
-          </>
-        )}
+    <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+      <View style={styles.top}>
+        <PlantArt
+          species={shown?.species ?? SPECIES[0].id}
+          stage={stage.index}
+          health={health ?? "healthy"}
+        />
+        <View style={styles.body}>
+          {shown && garden && health ? (
+            <>
+              <Text style={[styles.title, { color: theme.text }]}>
+                {speciesOf(shown.species)?.name ?? "Plant"}
+              </Text>
+              <Text style={[styles.detail, { color: theme.textSecondary }]}>
+                {stageNameFor(shown.species, shown.growthDays)} · {days(shown.growthDays)} of growth
+              </Text>
+              <Text style={[styles.status, { color: theme.text }]}>
+                {statusLine(garden.lastWateredOn, today)}
+              </Text>
+              {seedLine && (
+                <Text style={[styles.detail, { color: theme.textSecondary }]}>{seedLine}</Text>
+              )}
+              <View style={styles.buttons}>
+                {dead && (
+                  <Pressable
+                    onPress={() => run(replant, "The garden is cleared. Water today to plant a new seed.")}
+                    disabled={busy}
+                    accessibilityRole="button"
+                    style={[styles.button, { backgroundColor: theme.primary }]}
+                  >
+                    <Text style={[styles.buttonText, { color: theme.primaryText }]}>
+                      Plant a new seed
+                    </Text>
+                  </Pressable>
+                )}
+                {seed?.ready && !blocked && (
+                  <Pressable
+                    onPress={() =>
+                      run(
+                        () => collect(shown.id),
+                        seed.ready === "gift"
+                          ? "A surprise seed is in your pouch."
+                          : `${speciesOf(shown.species)?.name ?? "A"} seed added to your pouch.`,
+                      )
+                    }
+                    disabled={busy}
+                    accessibilityRole="button"
+                    style={[styles.button, { backgroundColor: theme.primary }]}
+                  >
+                    <Text style={[styles.buttonText, { color: theme.primaryText }]}>
+                      {seed.ready === "gift" ? "Collect surprise seed" : "Collect seed"}
+                    </Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  onPress={() => setSharing(true)}
+                  accessibilityRole="button"
+                  style={outline}
+                >
+                  <Text style={[styles.buttonText, { color: theme.text }]}>Share</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <>
+              <Text style={[styles.title, { color: theme.text }]}>Your seed is waiting</Text>
+              <Text style={[styles.detail, { color: theme.textSecondary }]}>
+                {pouch.length > 0
+                  ? "Read or journal today to plant a new seed, or plant one from your pouch. Water your garden each day and it grows. Leave it for 15 days and it dies."
+                  : "Read or journal today to plant it. Water it each day and it grows. Leave it for 15 days and it dies."}
+              </Text>
+            </>
+          )}
+        </View>
       </View>
+
+      {(plants.length > 0 || pouch.length > 0) && (
+        <>
+          {/* The five spots */}
+          <View style={styles.spots}>
+            {Array.from({ length: GARDEN_SIZE }, (_, i) => {
+              const p = plants[i];
+              if (!p) {
+                const open = hasRoom && pouch.length > 0;
+                return (
+                  <View
+                    key={i}
+                    style={[styles.spot, styles.spotEmpty, { borderColor: theme.border }]}
+                    accessibilityLabel={open ? "Empty spot. Choose a seed from your pouch to plant here." : "Empty spot"}
+                  >
+                    {open && <Ionicons name="add" size={20} color={theme.textSecondary} />}
+                  </View>
+                );
+              }
+              const on = p === shown;
+              const ready = !dead && seedStateOf(p).ready !== null;
+              return (
+                <Pressable
+                  key={p.id}
+                  onPress={() => setChosenId(p.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: on }}
+                  accessibilityLabel={`${speciesOf(p.species)?.name ?? "Plant"}, ${stageNameFor(p.species, p.growthDays)}${ready ? ", has a seed" : ""}`}
+                  style={[
+                    styles.spot,
+                    { borderColor: on ? theme.primary : theme.border, borderWidth: on ? 2 : 1 },
+                  ]}
+                >
+                  <PlantArt
+                    species={p.species}
+                    stage={stageFor(p.growthDays).index}
+                    health={health ?? "healthy"}
+                    size={52}
+                  />
+                  {ready && <View style={[styles.dot, { backgroundColor: theme.primary }]} />}
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* The seed pouch */}
+          <View style={styles.pouch}>
+            <Text style={[styles.pouchTitle, { color: theme.text }]}>
+              Seed pouch · {pouch.length}/{POUCH_SIZE}
+            </Text>
+            {pouch.length === 0 ? (
+              <Text style={[styles.detail, { color: theme.textSecondary }]}>
+                Healthy plants give seeds once they reach Tree stage (60 days of growth).
+              </Text>
+            ) : (
+              <>
+                <View style={styles.seeds}>
+                  {pouch.map((id, i) => {
+                    const sp = speciesOf(id);
+                    return (
+                      <Pressable
+                        key={`${id}-${i}`}
+                        onPress={() =>
+                          run(() => plant(i), `${sp?.name ?? "Seed"} planted. It grows with your next watering.`)
+                        }
+                        disabled={busy || !hasRoom}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${sp?.name ?? "Unknown"} seed, ${sp ? RARITY_LABEL[sp.rarity] : ""}${hasRoom ? ". Plant it." : ""}`}
+                        style={[styles.seed, { borderColor: theme.border }, !hasRoom && styles.dim]}
+                      >
+                        <View style={[styles.seedDot, { backgroundColor: sp?.seed ?? "#b9a27a" }]} />
+                        <View>
+                          <Text style={[styles.seedName, { color: theme.text }]}>
+                            {sp?.name ?? "Seed"}
+                          </Text>
+                          <Text style={[styles.seedRarity, { color: theme.textSecondary }]}>
+                            {sp ? RARITY_LABEL[sp.rarity] : ""}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+                <Text style={[styles.detail, { color: theme.textSecondary }]}>
+                  {dead
+                    ? "Clear the garden with “Plant a new seed” before planting from your pouch."
+                    : hasRoom
+                      ? "Tap a seed to plant it in an empty spot."
+                      : "Your garden is full."}
+                </Text>
+                {pouch.length >= POUCH_SIZE && (
+                  <Pressable
+                    onPress={() =>
+                      confirmTrade
+                        ? run(trade, "Traded. A new seed is in your pouch.")
+                        : setConfirmTrade(true)
+                    }
+                    disabled={busy}
+                    accessibilityRole="button"
+                    style={outline}
+                  >
+                    <Text style={[styles.buttonText, { color: theme.text }]}>
+                      {confirmTrade
+                        ? "Tap again to trade all 5 seeds"
+                        : "Trade 5 seeds for 1 random seed"}
+                    </Text>
+                  </Pressable>
+                )}
+              </>
+            )}
+          </View>
+        </>
+      )}
+
+      {note && (
+        <Text style={[styles.detail, { color: theme.textSecondary }]} accessibilityLiveRegion="polite">
+          {note}
+        </Text>
+      )}
+
       <PlantShareSheet
         plant={
-          sharing && plant && health
-            ? { species: plant.species, growthDays: plant.growthDays, health }
+          sharing && shown && health
+            ? { species: shown.species, growthDays: shown.growthDays, health }
             : null
         }
         theme={theme}
@@ -107,13 +272,16 @@ export function GardenCard() {
 
 const styles = StyleSheet.create({
   card: {
+    gap: 14,
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 16,
+  },
+  top: {
     flexDirection: "row",
     flexWrap: "wrap",
     alignItems: "center",
     gap: 16,
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 16,
   },
   body: {
     flexGrow: 1,
@@ -134,9 +302,14 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "600",
   },
+  buttons: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 8,
+  },
   button: {
     alignSelf: "flex-start",
-    marginTop: 8,
     borderRadius: 10,
     paddingHorizontal: 16,
     paddingVertical: 10,
@@ -147,5 +320,65 @@ const styles = StyleSheet.create({
   buttonText: {
     fontSize: 15,
     fontWeight: "600",
+  },
+  spots: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  spot: {
+    width: 64,
+    height: 64,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  spotEmpty: {
+    borderStyle: "dashed",
+  },
+  dot: {
+    position: "absolute",
+    top: 5,
+    right: 5,
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+  },
+  pouch: {
+    gap: 8,
+  },
+  pouchTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  seeds: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  seed: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  dim: {
+    opacity: 0.55,
+  },
+  seedDot: {
+    width: 12,
+    height: 16,
+    borderRadius: 7,
+  },
+  seedName: {
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  seedRarity: {
+    fontSize: 11,
   },
 });

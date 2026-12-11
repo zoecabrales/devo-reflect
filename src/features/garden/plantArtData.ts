@@ -1,16 +1,3 @@
-import almond from "@/assets/plants/almond.json";
-import cedar from "@/assets/plants/cedar.json";
-import fig from "@/assets/plants/fig.json";
-import hyssop from "@/assets/plants/hyssop.json";
-import lily from "@/assets/plants/lily.json";
-import mustard from "@/assets/plants/mustard.json";
-import olive from "@/assets/plants/olive.json";
-import palm from "@/assets/plants/palm.json";
-import pomegranate from "@/assets/plants/pomegranate.json";
-import rose from "@/assets/plants/rose.json";
-import sunflower from "@/assets/plants/sunflower.json";
-import wheat from "@/assets/plants/wheat.json";
-
 /** One filled shape: its colour and its SVG path. */
 export type Shape = [fill: string, d: string];
 
@@ -33,6 +20,75 @@ export type StageArt = {
 
 export type PlantArtData = { size: number; stages: StageArt[] };
 
+type ArtLoader = () => Promise<{ default: unknown }>;
+
+/**
+ * Traced artwork by species id. Made by the plant art workflow (ComfyUI:
+ * photo, flat redraw, trace to vector, split into layers).
+ * import() puts each species in its own file on the web, downloaded when a
+ * plant of that species is first shown. The phone apps ship them all.
+ */
+const ART_LOADERS: Record<string, ArtLoader> = {
+  almond: () => import("../../../assets/plants/almond.json"),
+  cedar: () => import("../../../assets/plants/cedar.json"),
+  fig: () => import("../../../assets/plants/fig.json"),
+  hyssop: () => import("../../../assets/plants/hyssop.json"),
+  lily: () => import("../../../assets/plants/lily.json"),
+  mustard: () => import("../../../assets/plants/mustard.json"),
+  olive: () => import("../../../assets/plants/olive.json"),
+  palm: () => import("../../../assets/plants/palm.json"),
+  pomegranate: () => import("../../../assets/plants/pomegranate.json"),
+  rose: () => import("../../../assets/plants/rose.json"),
+  sunflower: () => import("../../../assets/plants/sunflower.json"),
+  wheat: () => import("../../../assets/plants/wheat.json"),
+};
+
+const loaded = new Map<string, PlantArtData>();
+const loading = new Map<string, Promise<PlantArtData | undefined>>();
+
+/** True when the species has traced artwork, loaded or not. */
+export function hasPlantArt(species: string): boolean {
+  return Object.prototype.hasOwnProperty.call(ART_LOADERS, species);
+}
+
+/** A species' artwork if it has been loaded (see loadPlantArt). */
+export function plantArt(species: string): PlantArtData | undefined {
+  return loaded.get(species);
+}
+
+/**
+ * Loads a species' artwork. Gives undefined when the species has none or the
+ * download failed (offline); a failed download is tried again on the next call.
+ */
+export function loadPlantArt(species: string): Promise<PlantArtData | undefined> {
+  const have = loaded.get(species);
+  if (have || !hasPlantArt(species)) return Promise.resolve(have);
+  let pending = loading.get(species);
+  if (!pending) {
+    pending = ART_LOADERS[species]()
+      .then((mod) => {
+        const art = mod.default as PlantArtData;
+        loaded.set(species, art);
+        return art;
+      })
+      .catch(() => undefined)
+      .finally(() => loading.delete(species));
+    loading.set(species, pending);
+  }
+  return pending;
+}
+
+/** A species' artwork could not be downloaded. */
+export class PlantArtUnavailable extends Error {}
+
+/**
+ * loadPlantArt for drawing a picture or video to share: throws when a species
+ * has artwork that could not be fetched, so nothing is made with no plant in it.
+ */
+export async function requirePlantArt(species: string): Promise<void> {
+  if (!(await loadPlantArt(species)) && hasPlantArt(species)) throw new PlantArtUnavailable();
+}
+
 /** Every y in a list of shapes. Paths are "Mx yLx y...Z": every second number is a y. */
 function ysOf(shapes: Shape[]): number[] {
   return shapes.flatMap(([, d]) =>
@@ -44,10 +100,10 @@ const heights = new WeakMap<StageArt, number>();
 
 /**
  * How tall a stage of a plant stands above its soil as drawn, in art units.
- * 0 for the seed or a species with no art.
+ * 0 for the seed, a species with no art, or art that is not loaded yet.
  */
 export function plantHeight(species: string, stage: number): number {
-  const st = PLANT_ART[species]?.stages[stage];
+  const st = loaded.get(species)?.stages[stage];
   if (!st || stage === 0) return 0;
   let height = heights.get(st);
   if (height === undefined) {
@@ -64,7 +120,7 @@ export function plantHeight(species: string, stage: number): number {
  * than its stage's drawing, as it is part-way through growing in the video.
  */
 export function grownShare(species: string, stage: number, size = 1): number {
-  const full = plantHeight(species, (PLANT_ART[species]?.stages.length ?? 1) - 1);
+  const full = plantHeight(species, (loaded.get(species)?.stages.length ?? 1) - 1);
   return full ? (plantHeight(species, stage) * size) / full : 0;
 }
 
@@ -79,22 +135,3 @@ export function soilDepth(st: StageArt): number {
   }
   return depth;
 }
-
-/**
- * Traced artwork by species id. Made by the plant art workflow (ComfyUI:
- * photo, flat redraw, trace to vector, split into layers).
- */
-export const PLANT_ART: Record<string, PlantArtData | undefined> = {
-  almond: almond as unknown as PlantArtData,
-  cedar: cedar as unknown as PlantArtData,
-  fig: fig as unknown as PlantArtData,
-  hyssop: hyssop as unknown as PlantArtData,
-  lily: lily as unknown as PlantArtData,
-  mustard: mustard as unknown as PlantArtData,
-  olive: olive as unknown as PlantArtData,
-  palm: palm as unknown as PlantArtData,
-  pomegranate: pomegranate as unknown as PlantArtData,
-  rose: rose as unknown as PlantArtData,
-  sunflower: sunflower as unknown as PlantArtData,
-  wheat: wheat as unknown as PlantArtData,
-};

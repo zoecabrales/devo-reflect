@@ -9,7 +9,14 @@ import {
   UI_FONT,
 } from "@/src/features/shareImage/verseImage";
 import { type Health, stageFor } from "./gardenRules";
-import { grownShare, PLANT_ART, type Shape, soilDepth, type StageArt } from "./plantArtData";
+import {
+  grownShare,
+  plantArt,
+  requirePlantArt,
+  type Shape,
+  soilDepth,
+  type StageArt,
+} from "./plantArtData";
 import { foliageColour, woodColour } from "./plantColours";
 import {
   DROOP,
@@ -147,7 +154,8 @@ export interface DrawPlantOptions {
 
 /**
  * Draws one stage of a plant as TracedPlant shows it into the square with its
- * top-left corner at (x, y). Returns false when the species has no art.
+ * top-left corner at (x, y). Returns false when the species has no art or it
+ * has not been loaded (see loadPlantArt).
  */
 export function drawPlant(
   ctx: CanvasRenderingContext2D,
@@ -159,7 +167,7 @@ export function drawPlant(
   box: number,
   { swayMs, alpha = 1, grow = 1, soil = true, unfurl = 1, soilSize = 1 }: DrawPlantOptions = {},
 ): boolean {
-  const art = PLANT_ART[species];
+  const art = plantArt(species);
   if (!art) return false;
   const st = art.stages[stage];
   const sway = swayMs === undefined ? { plant: 0, crown: 0 } : swayAt(swayMs, health);
@@ -200,6 +208,7 @@ export async function renderPlantImage(plant: SharedPlant, format: ImageFormat):
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas is not available.");
   const logo = await loadBrand();
+  await requirePlantArt(plant.species);
 
   const grad = ctx.createLinearGradient(0, 0, w, h);
   grad.addColorStop(0, STYLE.bg[0]);

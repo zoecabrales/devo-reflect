@@ -1,5 +1,6 @@
 import {
   daysBetween,
+  pickSpecies,
   healthFor,
   stageFor,
   stageNameFor,
@@ -96,10 +97,17 @@ describe("water", () => {
     expect(g?.plants[0].id).toBeTruthy();
   });
 
-  it("picks the species from random()", () => {
-    expect(water(null, "2026-12-06", () => 0.99)?.plants[0].species).toBe(
-      SPECIES[SPECIES.length - 1].id,
-    );
+  it("picks the species from random(), by rarity", () => {
+    // 0.99 lands in the rare 5%, and cedar is the only rare species
+    expect(water(null, "2026-12-06", () => 0.99)?.plants[0].species).toBe("cedar");
+    expect(water(null, "2026-12-06", () => 0)?.plants[0].species).toBe(SPECIES[0].id);
+  });
+
+  it("keeps the pouch", () => {
+    const g = { lastWateredOn: "2026-12-05", plants: [], pouch: ["fig"] };
+    expect(water(g, "2026-12-06", first)?.pouch).toEqual(["fig"]);
+    const grown = water(g, "2026-12-06", first)!;
+    expect(water(grown, "2026-12-07", first)?.pouch).toEqual(["fig"]);
   });
 
   it("does nothing on a second watering the same day", () => {
@@ -176,5 +184,31 @@ describe("statusLine", () => {
     expect(statusLine("2026-11-27", "2026-12-06")).toBe("Wilting: 6 days left to save it");
     expect(statusLine("2026-11-22", "2026-12-06")).toBe("Wilting: 1 day left to save it");
     expect(statusLine("2026-11-01", "2026-12-06")).toBe("This plant has died");
+  });
+});
+
+describe("pickSpecies", () => {
+  it("draws about 70% common, 25% uncommon and 5% rare", () => {
+    // A fixed sequence of numbers spread evenly over 0..1, used in pairs
+    let i = 0;
+    const random = () => ((i++ * 0.6180339887) % 1);
+    const counts = { common: 0, uncommon: 0, rare: 0 };
+    for (let n = 0; n < 4000; n++) {
+      const id = pickSpecies(random);
+      counts[SPECIES.find((s) => s.id === id)!.rarity]++;
+    }
+    expect(counts.common / 4000).toBeCloseTo(0.7, 1);
+    expect(counts.uncommon / 4000).toBeCloseTo(0.25, 1);
+    expect(counts.rare / 4000).toBeCloseTo(0.05, 1);
+  });
+
+  it("can reach every species", () => {
+    const seen = new Set<string>();
+    for (let a = 0; a < 1; a += 0.01)
+      for (let b = 0; b < 1; b += 0.05) {
+        const rolls = [a, b];
+        seen.add(pickSpecies(() => rolls.shift() ?? 0));
+      }
+    expect(seen.size).toBe(SPECIES.length);
   });
 });

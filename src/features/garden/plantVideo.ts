@@ -10,7 +10,7 @@ import {
 } from "@/src/features/shareImage/verseImage";
 import { STAGES } from "./gardenConstants";
 import { stageNameFor } from "./gardenRules";
-import { grownShare, plantHeight } from "./plantArtData";
+import { grownShare, plantHeight, requirePlantArt } from "./plantArtData";
 import { drawPlant } from "./plantImage";
 import { soilSize } from "./plantPose";
 import { plantShareLines, type SharedPlant } from "./plantShare";
@@ -171,6 +171,7 @@ export async function renderPlantVideo(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas is not available.");
   const logo = await loadBrand();
+  await requirePlantArt(plant.species);
 
   const output = new Output({
     format: new Mp4OutputFormat({ fastStart: "in-memory" }),

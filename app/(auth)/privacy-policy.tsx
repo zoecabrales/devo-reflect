@@ -92,6 +92,12 @@ export default function PrivacyPolicy() {
             available whenever you sign in.
           </Bullet>
           <Bullet>
+            Your garden — the plants you grow by reading and reflecting: their
+            kind, the day each was planted, how many days each has grown, the
+            day the garden was last watered, and the seeds you have collected.
+            It is stored in your account so it follows you between devices.
+          </Bullet>
+          <Bullet>
             Information kept only on your device — your last reading position
             (book and chapter). It is saved in your browser or phone and is not
             uploaded to our servers.
@@ -254,7 +260,7 @@ export default function PrivacyPolicy() {
             You can permanently delete your account and all associated data from
             Settings → Delete Account. This action is irreversible. Your journal
             entries, prayer requests, bookmarks, highlights, underlines, growth
-            calendar, reading plan progress, and memory verses are permanently
+            calendar, reading plan progress, memory verses, and garden are permanently
             removed from our servers, and the highlights, underlines, and
             reading position saved on that device are cleared.
           </Body>
