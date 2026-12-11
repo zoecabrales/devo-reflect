@@ -1,3 +1,4 @@
+import { LoadError } from "@/src/components/LoadError";
 import { AppModal, PrayerListSkeleton } from "@/src/components";
 import { useAppTheme } from "@/src/contexts/ThemeContext";
 import { auth } from "@/src/services/firebase";
@@ -83,6 +84,8 @@ export function PrayersWidget() {
 
   const [prayers, setPrayers] = useState<PrayerRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [inputText, setInputText] = useState("");
   const [adding, setAdding] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
@@ -114,11 +117,17 @@ export function PrayersWidget() {
   useFocusEffect(
     useCallback(() => {
       if (!uid) return;
+      void attempt; // "Try again" changes it, which runs this again
       setLoading(true);
+      setLoadFailed(false);
       loadPrayers(uid)
         .then(setPrayers)
+        .catch((err) => {
+          console.warn("Failed to load prayers:", err);
+          setLoadFailed(true);
+        })
         .finally(() => setLoading(false));
-    }, [uid]),
+    }, [uid, attempt]),
   );
 
   async function handleAdd() {
@@ -244,6 +253,8 @@ export function PrayersWidget() {
         {/* Content */}
         {loading ? (
           <PrayerListSkeleton />
+        ) : loadFailed && prayers.length === 0 ? (
+          <LoadError what="prayers" onRetry={() => setAttempt((n) => n + 1)} />
         ) : prayers.length === 0 ? (
           <View style={styles.empty}>
             <Text style={[styles.emptyPrompt, { color: theme.textSecondary }]}>
