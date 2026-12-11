@@ -1,5 +1,5 @@
+import { requireLoaded } from "@/src/utils/requireLoaded";
 import {
-    addDoc,
     collection,
     deleteDoc,
     doc,
@@ -8,6 +8,7 @@ import {
     orderBy,
     query,
     serverTimestamp,
+    setDoc,
     updateDoc,
 } from "firebase/firestore";
 import { db } from "./firebase";
@@ -70,7 +71,7 @@ function journalRef(uid: string) {
 export async function loadEntries(uid: string): Promise<JournalEntry[]> {
   if (!uid) return [];
   const q = query(journalRef(uid), orderBy("createdAt", "desc"));
-  const snapshot = await getDocs(q);
+  const snapshot = requireLoaded(await getDocs(q));
   return snapshot.docs.map((d) => {
     const data = d.data();
     return {
@@ -90,20 +91,33 @@ export async function loadEntries(uid: string): Promise<JournalEntry[]> {
   });
 }
 
-/** Create a new SOAP journal entry and return it with its Firestore-generated id. */
+/**
+ * Create a new SOAP journal entry and return it with its id.
+ *
+ * Pass `id` to save under an id chosen earlier. Saving again with the same id
+ * rewrites the same entry, so a retry after an unconfirmed save (offline)
+ * can't leave two copies.
+ */
 export async function addEntry(
   uid: string,
   draft: JournalEntryDraft,
+  id?: string,
 ): Promise<JournalEntry> {
   if (!uid) throw new Error("uid is required to add a journal entry");
   const now = Date.now();
-  const ref = await addDoc(journalRef(uid), {
+  const ref = id ? doc(journalRef(uid), id) : doc(journalRef(uid));
+  await setDoc(ref, {
     ...draft,
     createdAt: now,
     updatedAt: now,
     createdAtServer: serverTimestamp(),
   });
   return { id: ref.id, ...draft, createdAt: now, updatedAt: now };
+}
+
+/** A new entry id, chosen on the device (nothing is written yet). */
+export function newEntryId(uid: string): string {
+  return doc(journalRef(uid)).id;
 }
 
 /** Update specific fields on an existing journal entry. */

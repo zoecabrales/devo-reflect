@@ -14,6 +14,7 @@ import {
     saveReadingPosition,
     setChosenVersion,
 } from "@/src/services/bible";
+import { useOnline } from "@/src/services/offline";
 import {
     addBookmark,
     bookmarkId,
@@ -132,6 +133,7 @@ function planFromParams(
 
 export default function BibleBrowser() {
   const router = useRouter();
+  const online = useOnline();
   const {
     collectionId,
     bookId,
@@ -1394,7 +1396,9 @@ export default function BibleBrowser() {
           <View style={styles.centered}>
             <Text style={[styles.emptyText, { color: theme.text }]}>
               {!version.online
-                ? "Could not load this chapter.\nCheck your connection and try again. If it keeps happening, reload the app."
+                ? !online
+                  ? `You're offline, and the ${version.label} isn't saved on this device yet.\nConnect once and it downloads for offline reading.`
+                  : "Could not load this chapter.\nCheck your connection and try again. If it keeps happening, reload the app."
                 : error === "offline"
                   ? `The ${version.label} needs an internet connection.\nCheck your connection and try again.`
                   : `The ${version.label} isn't available right now.\nPlease try again later.`}
