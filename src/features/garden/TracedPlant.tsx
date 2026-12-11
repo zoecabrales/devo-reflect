@@ -12,8 +12,21 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 import type { Health } from "./gardenRules";
-import type { PlantArtData, Shape } from "./plantArtData";
+import { grownShare, type PlantArtData, type Shape, soilDepth } from "./plantArtData";
 import { foliageColour, woodColour } from "./plantColours";
+import {
+  CROWN_SWING,
+  DROOP,
+  HANG,
+  LEAN,
+  LIVELINESS,
+  LOSE,
+  LOSE_OUT_OF,
+  PLANT_SWING,
+  SMALL_PIECE,
+  soilSize,
+  SWAY_MS,
+} from "./plantPose";
 import { droopShapes, type FallingPiece, fallingPieces, thinShapes } from "./plantWilt";
 
 // Draws a traced plant in three layers so it can move like a plant:
@@ -23,29 +36,15 @@ import { droopShapes, type FallingPiece, fallingPieces, thinShapes } from "./pla
 // A wilting plant has also lost some leaves and flowers, and a few of them keep
 // drifting down to the soil. A dead plant is its
 // own bare trunk, branches or stem, with nothing on them.
+// The mound of soil is smaller under a bigger plant, so that a tree reads as
+// a tree; its bottom stays where it was and the plant comes down with its top.
 
-const SWAY_MS = 5200;
-/** How much of the full sway is left at each health. */
-const LIVELINESS: Record<Health, number> = { healthy: 1, thirsty: 0.6, wilting: 0.3, dead: 0 };
-/** How far the whole plant leans, in degrees. */
-const LEAN: Record<Health, number> = { healthy: 0, thirsty: 2, wilting: 6, dead: 10 };
-/** How much further the foliage hangs over, in degrees. */
-const DROOP: Record<Health, number> = { healthy: 0, thirsty: 3, wilting: 8, dead: 12 };
-/** How far the foliage hangs (see droopShapes). */
-const HANG: Record<Health, number> = { healthy: 0, thirsty: 0.28, wilting: 0.5, dead: 0 };
-/** Pieces smaller than this (in art units squared) can fall off a wilting plant. */
-const SMALL_PIECE = 3200;
-/** Which small pieces a wilting plant loses: this many out of every so many. */
-const LOSE = 2;
-const LOSE_OUT_OF = 5;
 /** How many lost pieces are shown falling, and the smallest worth showing. */
 const FALLERS = 4;
 const FALLER_MIN = 150;
 /** One round of falling. Each piece falls for part of it and is hidden for the rest. */
 const FALL_MS = 9000;
 const FALL_SHARE = 0.45;
-const PLANT_SWING = 0.7;
-const CROWN_SWING = 1.9;
 
 const Layer = memo(function Layer({
   shapes,
@@ -125,11 +124,14 @@ const WOOD: Record<Health, (fill: string) => string> = {
 
 export function TracedPlant({
   art,
+  species,
   stage,
   health,
   size = 160,
 }: {
   art: PlantArtData;
+  /** The species id the art belongs to; it decides how small the mound gets. */
+  species: string;
   stage: number;
   health: Health;
   size?: number;
@@ -147,6 +149,21 @@ export function TracedPlant({
     ];
   }, [st, health]);
   const k = size / art.size;
+  const mound = soilSize(species, grownShare(species, index));
+  const sunk = { transform: [{ translateY: soilDepth(st) * (1 - mound) * k }] };
+  const soil = (
+    <View
+      style={[
+        StyleSheet.absoluteFill,
+        {
+          transformOrigin: `${st.base[0] * k}px ${st.base[1] * k}px`,
+          transform: [{ scale: mound }],
+        },
+      ]}
+    >
+      <Layer shapes={st.soil} box={art.size} colour={asIs} />
+    </View>
+  );
   const reduced = useReducedMotion();
   const lively = reduced ? 0 : LIVELINESS[health];
   const lean = LEAN[health];
@@ -185,8 +202,8 @@ export function TracedPlant({
 
   if (bare) {
     return (
-      <View style={{ width: size, height: size }}>
-        <Layer shapes={st.soil} box={art.size} colour={asIs} />
+      <View style={[{ width: size, height: size }, sunk]}>
+        {soil}
         <View
           style={[
             StyleSheet.absoluteFill,
@@ -203,8 +220,8 @@ export function TracedPlant({
   }
 
   return (
-    <View style={{ width: size, height: size }}>
-      <Layer shapes={st.soil} box={art.size} colour={asIs} />
+    <View style={[{ width: size, height: size }, sunk]}>
+      {soil}
       <Animated.View
         style={[
           StyleSheet.absoluteFill,

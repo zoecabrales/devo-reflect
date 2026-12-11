@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SPECIES } from "./gardenConstants";
 import { stageFor, stageNameFor, statusLine } from "./gardenRules";
 import { PlantArt } from "./PlantArt";
+import { PlantShareSheet } from "./PlantShareSheet";
 import { useGarden } from "./useGarden";
 
 /**
@@ -14,6 +15,7 @@ export function GardenCard() {
   const { theme } = useAppTheme();
   const { garden, health, today, loaded, replant } = useGarden();
   const [busy, setBusy] = useState(false);
+  const [sharing, setSharing] = useState(false);
 
   if (!loaded) return null;
 
@@ -70,6 +72,13 @@ export function GardenCard() {
                 </Text>
               </Pressable>
             )}
+            <Pressable
+              onPress={() => setSharing(true)}
+              accessibilityRole="button"
+              style={[styles.button, styles.outline, { borderColor: theme.border }]}
+            >
+              <Text style={[styles.buttonText, { color: theme.text }]}>Share</Text>
+            </Pressable>
           </>
         ) : (
           <>
@@ -83,6 +92,15 @@ export function GardenCard() {
           </>
         )}
       </View>
+      <PlantShareSheet
+        plant={
+          sharing && plant && health
+            ? { species: plant.species, growthDays: plant.growthDays, health }
+            : null
+        }
+        theme={theme}
+        onClose={() => setSharing(false)}
+      />
     </View>
   );
 }
@@ -122,6 +140,9 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     paddingHorizontal: 16,
     paddingVertical: 10,
+  },
+  outline: {
+    borderWidth: 1,
   },
   buttonText: {
     fontSize: 15,
