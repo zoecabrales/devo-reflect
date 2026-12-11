@@ -54,6 +54,18 @@ describe("plantHealth", () => {
     expect(plantHealth(at("rose"), "2026-12-01", today)).toBe(flower);
   });
 
+  it.each([
+    // a shrub (henna): thirsty from 3 days, wilting from 7, dead from 16
+    ["2026-12-03", "healthy"], // 2
+    ["2026-12-04", "thirsty"], // 3
+    ["2026-12-07", "thirsty"], // 6
+    ["2026-12-08", "wilting"], // 7
+    ["2026-12-16", "wilting"], // 15
+    ["2026-12-17", "dead"], // 16
+  ])("on %s a shrub is %s", (today, shrub) => {
+    expect(plantHealth(at("henna"), "2026-12-01", today)).toBe(shrub);
+  });
+
   it("keeps a plant marked dead that way", () => {
     expect(plantHealth(at("olive", { dead: true }), "2026-12-01", "2026-12-01")).toBe("dead");
   });
@@ -79,6 +91,28 @@ describe("stageFor", () => {
     [0, 0], [1, 0], [2, 1], [4, 2], [7, 3], [15, 4], [30, 5], [50, 6], [89, 6], [90, 7],
   ])("a flower at %i growth days is stage %i", (days, index) => {
     expect(stageFor("rose", days)).toBe(index);
+  });
+});
+
+describe("shrubs", () => {
+  it.each([
+    [0, 0], [3, 1], [6, 2], [10, 3], [22, 4], [45, 5], [75, 6], [134, 6], [135, 7],
+  ])("a shrub at %i growth days is stage %i", (days, index) => {
+    expect(stageFor("grapevine", days)).toBe(index);
+  });
+
+  it("names the late stages of a shrub", () => {
+    expect(stageNameFor("grapevine", 10)).toBe("Young plant");
+    expect(stageNameFor("grapevine", 22)).toBe("Young shrub");
+    expect(stageNameFor("grapevine", 45)).toBe("Shrub");
+    expect(stageNameFor("grapevine", 75)).toBe("Full shrub");
+    expect(stageNameFor("grapevine", 135)).toBe("Flourishing");
+  });
+
+  it("holds the five plants that are shrubs", () => {
+    expect(SPECIES.filter((s) => s.kind === "shrub").map((s) => s.id).sort()).toEqual([
+      "grapevine", "henna", "myrtle", "pomegranate", "rose-of-sharon",
+    ]);
   });
 });
 

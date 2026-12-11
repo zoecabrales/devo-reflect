@@ -2,6 +2,7 @@
 // Spec: docs/superpowers/specs/2026-12-06-devo-plant-design.md
 import {
   FLOWER_LATE_STAGE_NAMES,
+  SHRUB_LATE_STAGE_NAMES,
   KIND_RULES,
   type Kind,
   RARITY_CHANCE,
@@ -107,14 +108,15 @@ export function stageFor(speciesId: string, growthDays: number): number {
 }
 
 /**
- * The name of a stage for a species. Trees use STAGE_NAMES; flowers have
- * their own names for the last four stages.
+ * The name of a stage for a species. Trees use STAGE_NAMES; flowers and
+ * shrubs have their own names for the last four stages.
  */
 export function stageName(speciesId: string, index: number): string {
   const late = index - (STAGE_NAMES.length - FLOWER_LATE_STAGE_NAMES.length);
-  return kindOf(speciesId) === "flower" && late >= 0
-    ? FLOWER_LATE_STAGE_NAMES[late]
-    : STAGE_NAMES[index];
+  const kind = kindOf(speciesId);
+  if (late >= 0 && kind === "flower") return FLOWER_LATE_STAGE_NAMES[late];
+  if (late >= 0 && kind === "shrub") return SHRUB_LATE_STAGE_NAMES[late];
+  return STAGE_NAMES[index];
 }
 
 /** The stage name to show for a plant. */
