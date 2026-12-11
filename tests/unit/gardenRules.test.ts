@@ -98,8 +98,8 @@ describe("water", () => {
   });
 
   it("picks the species from random(), by rarity", () => {
-    // 0.99 lands in the rare 5%, and cedar is the only rare species
-    expect(water(null, "2026-12-06", () => 0.99)?.plants[0].species).toBe("cedar");
+    // 0.99 lands in the rare 5%, near the end of that tier: aloe is the last rare species
+    expect(water(null, "2026-12-06", () => 0.99)?.plants[0].species).toBe("aloe");
     expect(water(null, "2026-12-06", () => 0)?.plants[0].species).toBe(SPECIES[0].id);
   });
 

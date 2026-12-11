@@ -51,7 +51,7 @@ describe("parseGarden", () => {
   });
 
   it("keeps a species and fields a newer version saved", () => {
-    const newer = { ...fig, species: "myrtle", graftedOn: "2027-01-01" };
+    const newer = { ...fig, species: "tamarisk", graftedOn: "2027-01-01" };
     expect(parseGarden({ lastWateredOn: "2026-01-02", plants: [newer] })?.plants).toEqual([newer]);
   });
 

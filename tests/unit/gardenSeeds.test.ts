@@ -85,7 +85,7 @@ describe("collectSeed", () => {
   it("gives a random species for the Fruit-bearing seed and marks it given", () => {
     const g = garden({ plants: [plant({ growthDays: 180, harvestedAt: 179 })] });
     const after = collectSeed(g, "p1", TODAY, () => 0.99)!;
-    expect(after.pouch).toEqual(["cedar"]); // 0.99 lands in the rare tier
+    expect(after.pouch).toEqual(["aloe"]); // 0.99 lands in the rare tier
     expect(after.plants[0]).toMatchObject({ giftSeedGiven: true, harvestedAt: 179 });
   });
 
@@ -152,7 +152,7 @@ describe("plantSeed", () => {
 describe("tradePouch", () => {
   it("swaps a full pouch for one random seed", () => {
     const full = garden({ pouch: ["fig", "fig", "rose", "fig", "fig"] });
-    expect(tradePouch(full, () => 0.99)!.pouch).toEqual(["cedar"]);
+    expect(tradePouch(full, () => 0.99)!.pouch).toEqual(["aloe"]);
     expect(tradePouch(full, first)!.plants).toBe(full.plants);
   });
 
