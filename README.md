@@ -39,6 +39,10 @@ A saved-verse list pulled from Firestore. Each bookmark shows the verse referenc
 
 Memory verses are practised in short sessions. Reading plans tick chapters off automatically as they are opened in the Bible reader. Growth shows reading and journaling activity (calendar, stats, prayers and topics).
 
+### The devo plant
+
+A garden on the Growth tab (and a small view on Home) that grows with daily devotion: a journal entry, a reading-plan day, a memory-verse review or 30 seconds on a chapter waters it once a day. Plants grow through eight stages, wilt and die if left, and give seeds that can be planted, traded, shared as a picture, video or link, and gifted to Brethren. An opt-in Faithfulness board is switched on with `EXPO_PUBLIC_FEATURE_LEADERBOARD=true`. Step by step: [`docs/devo-plant.md`](docs/devo-plant.md).
+
 ### Brethren
 
 Connections between people who share verses with each other, with an activity bell. It is switched on with `EXPO_PUBLIC_FEATURE_BRETHREN=true` (set in production; see `src/constants/features.ts`).
