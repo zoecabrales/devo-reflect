@@ -11,7 +11,7 @@ import { useGarden } from "./useGarden";
 export function GardenMini() {
   const { theme } = useAppTheme();
   const router = useRouter();
-  const { garden, health, today, loaded } = useGarden();
+  const { garden, health, today, loaded, gifts } = useGarden();
 
   if (!loaded) return null;
 
@@ -21,10 +21,15 @@ export function GardenMini() {
     ? `${SPECIES.find((s) => s.id === plant.species)?.name ?? "Plant"} · ${stageNameFor(plant.species, plant.growthDays)}`
     : "Your seed is waiting";
   const more = garden && garden.plants.length > 1 ? ` · ${garden.plants.length} plants` : "";
-  const subtitle =
+  const status =
     plant && garden
       ? `${statusLine(garden.lastWateredOn, today)}${more}`
       : "Read or journal today to plant it";
+  // Seeds sent to you go first, so a narrow screen does not cut them off
+  const waiting = gifts.incoming.length;
+  const subtitle = waiting
+    ? `${waiting} ${waiting === 1 ? "seed" : "seeds"} waiting · ${status}`
+    : status;
 
   return (
     <Pressable

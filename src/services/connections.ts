@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDocs,
+  getDocsFromServer,
   limit,
   onSnapshot,
   orderBy,
@@ -20,6 +21,7 @@ import { notifyBrethren } from "./notifications";
 //   connectionRequests/{fromUid}_{toEmail}  pending requests, by email
 //   connections/{uidA}_{uidB}               accepted pairs (uids sorted)
 //   sharedVerses/{autoId}                   verses shared with connections
+//   seedGifts/{autoId}                      plant seeds on their way (seedGifts.ts)
 
 export interface ConnectionRequest {
   id: string;
@@ -61,6 +63,21 @@ export const SHARE_NOTE_MAX = 500;
 const requestsCol = () => collection(db, "connectionRequests");
 const connectionsCol = () => collection(db, "connections");
 const sharesCol = () => collection(db, "sharedVerses");
+const giftsCol = () => collection(db, "seedGifts");
+
+/**
+ * The seed gifts matching a field, or none when the rules refuse the read:
+ * before the seed gift rules are deployed, removing a connection or deleting
+ * an account must still work.
+ */
+async function giftDocs(field: "fromUid" | "toUid", uid: string) {
+  try {
+    return (await getDocs(query(giftsCol(), where(field, "==", uid)))).docs;
+  } catch (error) {
+    if ((error as { code?: string }).code === "permission-denied") return [];
+    throw error;
+  }
+}
 
 function me() {
   const user = auth.currentUser;
@@ -199,9 +216,12 @@ export async function deleteRequest(req: ConnectionRequest): Promise<void> {
 
 // ── Connections ──────────────────────────────────────────────────────────────
 
-export async function loadConnections(): Promise<Connection[]> {
+export async function loadConnections({
+  fromServer = false,
+}: { fromServer?: boolean } = {}): Promise<Connection[]> {
   const self = me();
-  const snap = await getDocs(
+  const read = fromServer ? getDocsFromServer : getDocs;
+  const snap = await read(
     query(connectionsCol(), where("members", "array-contains", self.uid)),
   );
   return snap.docs
@@ -220,15 +240,18 @@ export async function loadConnections(): Promise<Connection[]> {
 
 /**
  * Removes a connection. Each of you stops seeing the verses the other shared:
- * you're taken off their shares, and they're taken off yours.
+ * you're taken off their shares, and they're taken off yours. Seeds they sent
+ * you that are still waiting go back to them; yours to them come back the next
+ * time your garden loads.
  */
 export async function removeConnection(c: Connection): Promise<void> {
   const self = me();
-  const [mine, theirs] = await Promise.all([
+  const [mine, theirs, gifts] = await Promise.all([
     getDocs(query(sharesCol(), where("authorId", "==", self.uid))),
     getDocs(
       query(sharesCol(), where("visibleTo", "array-contains", self.uid)),
     ),
+    giftDocs("toUid", self.uid),
   ]);
   const updates: { ref: QueryDocumentSnapshot["ref"]; visibleTo: string[] }[] =
     [];
@@ -247,6 +270,11 @@ export async function removeConnection(c: Connection): Promise<void> {
     ...updates.map((u) => (b: ReturnType<typeof writeBatch>) =>
       b.update(u.ref, { visibleTo: u.visibleTo }),
     ),
+    ...gifts
+      .filter((d) => d.data().fromUid === c.uid && d.data().status === "pending")
+      .map((d) => (b: ReturnType<typeof writeBatch>) =>
+        b.update(d.ref, { status: "declined" }),
+      ),
     (b) => b.delete(doc(connectionsCol(), c.id)),
   ]);
 }
@@ -337,21 +365,32 @@ export async function deleteShare(id: string): Promise<void> {
 
 /**
  * Removes everything of yours from the shared collections: requests sent and
- * received, connections, your shared verses, and you from others' shares.
- * Called by account deletion while you're still signed in.
+ * received, connections, your shared verses, you from others' shares, and the
+ * seeds you sent. Seeds waiting for you go back to their senders. Called by account deletion while you're still signed in.
  */
 export async function deleteConnectionData(uid: string, email: string) {
   const lower = email.toLowerCase();
-  const [sent, received, connections, mine, theirs] = await Promise.all([
+  const [sent, received, connections, mine, theirs, giftsSent, giftsToMe] = await Promise.all([
     getDocs(query(requestsCol(), where("fromUid", "==", uid))),
     getDocs(query(requestsCol(), where("toEmail", "==", lower))),
     getDocs(query(connectionsCol(), where("members", "array-contains", uid))),
     getDocs(query(sharesCol(), where("authorId", "==", uid))),
     getDocs(query(sharesCol(), where("visibleTo", "array-contains", uid))),
+    giftDocs("fromUid", uid),
+    giftDocs("toUid", uid),
   ]);
   const ops: ((b: ReturnType<typeof writeBatch>) => void)[] = [];
-  for (const d of [...sent.docs, ...received.docs, ...connections.docs, ...mine.docs]) {
+  for (const d of [
+    ...sent.docs,
+    ...received.docs,
+    ...connections.docs,
+    ...mine.docs,
+    ...giftsSent,
+  ]) {
     ops.push((b) => b.delete(d.ref));
+  }
+  for (const d of giftsToMe) {
+    if (d.data().status === "pending") ops.push((b) => b.update(d.ref, { status: "declined" }));
   }
   for (const d of theirs.docs) {
     if (d.data().authorId === uid) continue;

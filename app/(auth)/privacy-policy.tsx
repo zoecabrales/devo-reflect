@@ -13,7 +13,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 // Update when the policy's wording changes. The Brethren parts only show
 // while that feature is switched on, so update the date again on the day
 // Brethren is switched on in production.
-const EFFECTIVE_DATE = "November 30, 2026";
+const EFFECTIVE_DATE = "December 11, 2026";
 const CONTACT_EMAIL = "jirehzoe@gmail.com";
 
 function Section({
@@ -114,8 +114,9 @@ export default function PrivacyPolicy() {
           {BRETHREN_ENABLED && (
             <Bullet>
               Brethren — if you use this feature, the email addresses you send
-              Brethren requests to, the people you connect with, and the verses
-              and notes you choose to share with them.
+              Brethren requests to, the people you connect with, the verses and
+              notes you choose to share with them, and the plant seeds you send
+              them.
             </Bullet>
           )}
           <Body>
@@ -234,6 +235,11 @@ export default function PrivacyPolicy() {
                 other&apos;s shared verses.
               </Bullet>
               <Bullet>
+                When you send a plant seed to someone you are connected with,
+                they see your name and the kind of seed. The record of it is
+                deleted once the seed is accepted or returns to you.
+              </Bullet>
+              <Bullet>
                 Your journal entries, prayer requests, bookmarks, highlights,
                 reading plans, and memory verses are never visible to your
                 Brethren.
@@ -266,9 +272,10 @@ export default function PrivacyPolicy() {
           </Body>
           {BRETHREN_ENABLED && (
             <Body>
-              Your Brethren requests, connections, and shared verses are also
-              deleted, and you are removed from verses others have shared with
-              you.
+              Your Brethren requests, connections, shared verses, and the seeds
+              you sent are also deleted, you are removed from verses others have
+              shared with you, and seeds waiting for you go back to their
+              senders.
             </Body>
           )}
         </Section>
