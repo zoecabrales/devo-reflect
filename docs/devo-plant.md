@@ -55,16 +55,18 @@ trees:
 | Great tree | 100 | Full bloom | 50 |
 | Fruit-bearing | 180 | Flourishing | 90 |
 
-There are 30 kinds of plant:
+There are 32 kinds of plant:
 
-- **18 trees and shrubs:** olive, fig, cedar, palm, pomegranate, almond,
+- **19 trees and shrubs:** olive, fig, cedar, palm, pomegranate, almond,
   mustard, willow, oak, apple, cypress, myrtle, acacia, sycamore fig,
-  frankincense, myrrh, henna and grapevine.
-- **12 flowers and grasses:** lily, rose, sunflower, hyssop, wheat, barley, flax,
-  mint, rose of Sharon, saffron crocus, spikenard and aloe.
+  frankincense, myrrh, henna, grapevine and rainbow eucalyptus.
+- **13 flowers and grasses:** lily, rose, sunflower, hyssop, wheat, barley, flax,
+  mint, rose of Sharon, saffron crocus, spikenard, aloe and passion flower.
 
-Some are rarer than others. 14 kinds are common, 10 uncommon and 6 rare, and
-a random seed is common about 70% of the time, uncommon 25% and rare 5%.
+Some are rarer than others. 14 kinds are common, 10 uncommon, 6 rare and 2
+**ultra rare** (rainbow eucalyptus and passion flower). A random seed is common
+about 70% of the time, uncommon 24.5%, rare 5% and ultra rare 0.5%, so each ultra
+rare plant is about 1 in 400.
 
 ![The first twelve kinds of plant at every stage](devo-plant/healthy.jpg)
 
@@ -93,7 +95,8 @@ Pictures of each state: [thirsty](devo-plant/thirsty.jpg),
 - **Seeds of its own kind:** a healthy flower gives **one seed** from 30 days of
   growth (Flowering). A healthy tree gives **two** from 60 days (Tree). After you
   collect, the next takes 7 more days of growth for a common plant, 14 for an
-  uncommon one and 28 for a rare one. A dot on a plant means it has a seed ready.
+  uncommon one, 28 for a rare one and 56 for an ultra rare one. Ultra rare
+  plants give only one seed at a time, even the tree. A dot on a plant means it has a seed ready.
 - **A surprise seed:** when a plant is fully grown (90 days for a flower, 180 for
   a tree), it gives one random seed, once.
 
