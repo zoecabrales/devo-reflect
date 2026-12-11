@@ -1,3 +1,4 @@
+import { LEADERBOARD_ENABLED } from "@/src/constants/features";
 import { emitWatered } from "@/src/features/garden/wateredEvents";
 import { parseGarden } from "@/src/features/garden/gardenParse";
 import { waterAll, type Garden } from "@/src/features/garden/gardenRules";
@@ -19,6 +20,7 @@ import {
 } from "firebase/firestore";
 import { reportError } from "./errorReports";
 import { db } from "./firebase";
+import { countToday } from "./leaderboard";
 
 // Firestore path: users/{uid}/garden/main
 // One document per user, holding up to five plants and a pouch of seeds.
@@ -103,11 +105,22 @@ export async function syncGarden(uid: string, today?: string): Promise<boolean> 
   }
 
   await AsyncStorage.removeItem(pendingKey(uid));
+  // A devotion done offline earlier today reaches the board now
+  if (!today && pending.includes(dateKeyOf(Date.now()))) countOnBoard(uid);
   // Skip Firestore for the rest of the day only once today is really
   // watered. A dead garden is not, so it is checked again after replanting
   // (here or on another device).
   if (today && saved.lastWateredOn >= today) syncedToday.set(uid, today);
   return !!today && saved.watered.includes(today);
+}
+
+/** Counts today on the leaderboard for someone who joined it. Never throws. */
+function countOnBoard(uid: string): void {
+  if (!LEADERBOARD_ENABLED) return;
+  countToday(uid).catch((error) => {
+    console.warn("Leaderboard day not counted", error);
+    if ((error as { code?: string }).code !== "unavailable") reportError(error);
+  });
 }
 
 /**
@@ -118,6 +131,8 @@ export async function syncGarden(uid: string, today?: string): Promise<boolean> 
  */
 export async function waterFromActivity(uid: string): Promise<void> {
   if (!uid) return;
+  // The board counts devotions, not growth: a dead garden still counts
+  countOnBoard(uid);
   try {
     if (await syncGarden(uid, dateKeyOf(Date.now()))) emitWatered();
   } catch (error) {

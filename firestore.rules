@@ -115,6 +115,47 @@ service cloud.firestore {
                       resource.data.fromUid + "_" + request.auth.uid)))));
     }
 
+    // ── Leaderboard ──────────────────────────────────────────────
+    // One entry per person who joined. An entry can only ever gain today,
+    // once, by the server's clock, so nobody can claim more than one day a
+    // day or fill in past ones. Days change at midnight UTC+8. Limits match
+    // src/features/leaderboard/boardRules.ts.
+    function boardDay() {
+      return int((request.time.toMillis() + 28800000) / 86400000);
+    }
+    // Added from the console to keep someone off the board
+    function bannedFromBoard() {
+      return exists(/databases/$(database)/documents/leaderboardBans/$(request.auth.uid));
+    }
+    match /leaderboard/{uid} {
+      allow read: if verified();
+      allow create: if verified()
+        && request.auth.uid == uid
+        && !bannedFromBoard()
+        && request.resource.data.keys().hasOnly(["name", "recent", "lastDay", "joinedAt"])
+        && request.resource.data.name is string
+        && request.resource.data.name.trim().size() > 0
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.joinedAt == request.time
+        && ((request.resource.data.recent == []
+              && request.resource.data.lastDay == 0)
+            || (request.resource.data.recent == [boardDay()]
+              && request.resource.data.lastDay == boardDay()));
+      allow update: if verified()
+        && request.auth.uid == uid
+        && !bannedFromBoard()
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(["recent", "lastDay"])
+        && resource.data.lastDay < boardDay()
+        && request.resource.data.lastDay == boardDay()
+        // Today added to the end, keeping the last 30
+        && request.resource.data.recent
+             == (resource.data.recent.size() < 30
+                   ? resource.data.recent
+                   : resource.data.recent[1:30]).concat([boardDay()]);
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
     // A verse shared with the author's connections at the time of sharing
     // (visibleTo). Readers can only remove themselves from visibleTo (when a
     // connection is removed); the author can edit visibleTo or delete it.

@@ -5,6 +5,7 @@ import { CalendarWidget } from "@/src/features/growth/CalendarWidget";
 import { GrowthStats } from "@/src/features/growth/GrowthStats";
 import { PrayersWidget } from "@/src/features/growth/PrayersWidget";
 import { TopicsWidget } from "@/src/features/growth/TopicsWidget";
+import { LeaderboardCard } from "@/src/features/leaderboard/LeaderboardCard";
 import { desktopPage } from "@/src/styles/desktopPage.styles";
 import {
   LIST_PADDING_H,
@@ -46,6 +47,7 @@ export default function Growth() {
              calendar, whose selected day's details show below it */
           <View style={styles.widgets}>
             <GardenCard />
+            <LeaderboardCard />
             <GrowthStats />
             <View style={styles.columns}>
               <View style={[styles.widgets, styles.mainColumn]}>
@@ -60,6 +62,7 @@ export default function Growth() {
         ) : (
           <View style={styles.widgets}>
             <GardenCard />
+            <LeaderboardCard />
             <GrowthStats />
             <PrayersWidget />
             <CalendarWidget />

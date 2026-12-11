@@ -15,12 +15,14 @@ import {
   getDoc,
   getDocs,
   query,
+  serverTimestamp,
   setDoc,
   setLogLevel,
   updateDoc,
   where,
   writeBatch,
 } from "firebase/firestore";
+import { dayNumber } from "@/src/features/leaderboard/boardRules";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 
@@ -440,6 +442,114 @@ describe("seedGifts", () => {
     await assertFails(deleteDoc(ref(as(BOB))));
     await seed("seedGifts/g1", gift());
     await assertSucceeds(deleteDoc(ref(as(BOB))));
+  });
+});
+
+// ── Leaderboard ──────────────────────────────────────────────────────────────
+
+describe("leaderboard", () => {
+  // The server's day, as the rules work it out
+  const today = () => dayNumber(Date.now());
+  const entry = (overrides: Record<string, unknown> = {}) => ({
+    name: "Alice",
+    recent: [],
+    lastDay: 0,
+    joinedAt: serverTimestamp(),
+    ...overrides,
+  });
+  const ref = (db: ReturnType<typeof as>, uid = "alice") => doc(db, "leaderboard", uid);
+  const seeded = (recent: number[]) =>
+    seed("leaderboard/alice", {
+      name: "Alice",
+      recent,
+      lastDay: recent[recent.length - 1] ?? 0,
+      joinedAt: new Date(),
+    });
+
+  it("can be joined with nothing counted, or with today", async () => {
+    await assertSucceeds(setDoc(ref(as(ALICE)), entry()));
+    await assertSucceeds(
+      setDoc(ref(as(BOB), "bob"), entry({ recent: [today()], lastDay: today() })),
+    );
+  });
+
+  it("can't be joined with a head start, a bad name or for someone else", async () => {
+    const db = as(ALICE);
+    const day = today();
+    await assertFails(setDoc(ref(db), entry({ recent: [day - 1, day], lastDay: day })));
+    await assertFails(setDoc(ref(db), entry({ recent: [day - 1], lastDay: day - 1 })));
+    await assertFails(setDoc(ref(db), entry({ recent: [day + 1], lastDay: day + 1 })));
+    await assertFails(setDoc(ref(db), entry({ lastDay: day })));
+    await assertFails(setDoc(ref(db), entry({ name: "" })));
+    await assertFails(setDoc(ref(db), entry({ name: "   " })));
+    await assertFails(setDoc(ref(db), entry({ name: "x".repeat(31) })));
+    await assertFails(setDoc(ref(db), entry({ name: 5 })));
+    await assertFails(setDoc(ref(db), entry({ joinedAt: 1 })));
+    await assertFails(setDoc(ref(db), entry({ score: 99 })));
+    await assertFails(setDoc(ref(db, "bob"), entry()));
+    await assertFails(setDoc(ref(as(ALICE, false)), entry()));
+  });
+
+  it("gains today once", async () => {
+    const day = today();
+    await seeded([day - 3]);
+    await assertSucceeds(updateDoc(ref(as(ALICE)), { recent: [day - 3, day], lastDay: day }));
+    await assertFails(updateDoc(ref(as(ALICE)), { recent: [day - 3, day, day], lastDay: day }));
+  });
+
+  it("gains its first day", async () => {
+    await seeded([]);
+    await assertSucceeds(updateDoc(ref(as(ALICE)), { recent: [today()], lastDay: today() }));
+  });
+
+  it("keeps the last 30 days only", async () => {
+    const day = today();
+    const full = Array.from({ length: 30 }, (_, i) => day - 30 + i);
+    await seeded(full);
+    await assertFails(updateDoc(ref(as(ALICE)), { recent: [...full, day], lastDay: day }));
+    await assertSucceeds(
+      updateDoc(ref(as(ALICE)), { recent: [...full.slice(1), day], lastDay: day }),
+    );
+  });
+
+  it("can't be filled in, jumped ahead or edited", async () => {
+    const day = today();
+    await seeded([day - 5]);
+    const db = as(ALICE);
+    const bad = [
+      { recent: [day - 5, day - 1], lastDay: day - 1 },
+      { recent: [day - 5, day + 1], lastDay: day + 1 },
+      { recent: [day - 5, day - 1, day], lastDay: day },
+      { recent: [day], lastDay: day },
+      { recent: [day - 6, day], lastDay: day },
+      { name: "Champion" },
+      { recent: [day - 5, day], lastDay: day, name: "Champion" },
+      { joinedAt: serverTimestamp() },
+    ];
+    for (const change of bad) await assertFails(updateDoc(ref(db), change));
+    await assertFails(updateDoc(ref(as(BOB)), { recent: [day - 5, day], lastDay: day }));
+  });
+
+  it("is open to verified users, and only its owner can leave", async () => {
+    await seeded([today()]);
+    await assertSucceeds(getDoc(ref(as(BOB))));
+    await assertSucceeds(
+      getDocs(query(collection(as(BOB), "leaderboard"), where("lastDay", ">", today() - 30))),
+    );
+    await assertFails(getDoc(ref(as(BOB, false))));
+    await assertFails(getDoc(ref(signedOut())));
+    await assertFails(deleteDoc(ref(as(BOB))));
+    // Leaving needs no verified email, so an account can always be deleted
+    await assertSucceeds(deleteDoc(ref(as(ALICE, false))));
+  });
+
+  it("stays closed to someone banned, who cannot lift the ban", async () => {
+    await seed("leaderboardBans/alice", {});
+    await assertFails(setDoc(ref(as(ALICE)), entry()));
+    await seeded([]);
+    await assertFails(updateDoc(ref(as(ALICE)), { recent: [today()], lastDay: today() }));
+    await assertFails(deleteDoc(doc(as(ALICE), "leaderboardBans/alice")));
+    await assertFails(setDoc(doc(as(BOB), "leaderboardBans/carol"), {}));
   });
 });
 
