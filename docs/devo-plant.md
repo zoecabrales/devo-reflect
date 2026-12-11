@@ -55,12 +55,12 @@ trees, and shrubs sit in between:
 | Great tree | 100 | Full shrub | 75 | Full bloom | 50 |
 | Fruit-bearing | 180 | Flourishing | 135 | Flourishing | 90 |
 
-There are 32 kinds of plant:
+There are 31 kinds of plant:
 
 - **15 trees:** olive, fig, cedar, palm, almond, mustard, willow, oak, apple,
   cypress, acacia, sycamore fig, frankincense, myrrh and tamarisk.
 - **5 shrubs:** pomegranate, myrtle, henna, grapevine and rose of Sharon.
-- **12 flowers and grasses:** lily, rose, sunflower, hyssop, wheat, barley, flax,
+- **11 flowers and grasses:** lily, rose, sunflower, hyssop, wheat, barley, flax,
   mint, saffron crocus, spikenard and aloe.
 
 Some are rarer than others. 14 kinds are common, 10 uncommon, 5 rare and 2

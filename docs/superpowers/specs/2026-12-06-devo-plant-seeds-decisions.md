@@ -27,7 +27,7 @@ start from them. The plant itself is specified in `2026-12-06-devo-plant-design.
 
 ## Rarity and species
 
-The feature launches with 30 species, so that people start with different plants.
+The feature launches with 31 species, so that people start with different plants.
 The twelve already in the code are kept (their ids never change); eighteen are new
 and need ids, art for all eight stages, and care where two look alike (wheat and
 barley, fig and sycamore fig).
