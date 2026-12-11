@@ -1,10 +1,41 @@
 // Every tunable number for the devo plant lives here.
 // Spec: docs/superpowers/specs/2026-12-06-devo-plant-design.md
+// Flowers and trees: docs/superpowers/specs/2026-12-11-devo-plant-flowers-and-trees-design.md
 
-/** Days since the last watering at which each state begins. */
-export const THIRSTY_AFTER_DAYS = 3;
-export const WILTING_AFTER_DAYS = 7;
-export const DEAD_AFTER_DAYS = 15;
+export type Kind = "tree" | "flower";
+
+export interface KindRules {
+  /** Days since the last watering at which each state begins. */
+  thirstyAfter: number;
+  wiltingAfter: number;
+  deadAfter: number;
+  /** The growthDays at which each of the eight stages begins. */
+  stagesFrom: readonly number[];
+  /** The growthDays at which it starts giving seeds of its own species. */
+  seedsFrom: number;
+  /** Seeds it gives each time. */
+  seedsEach: number;
+}
+
+/** Flowers are quick and delicate; trees are slow, hardy and generous. */
+export const KIND_RULES: Record<Kind, KindRules> = {
+  tree: {
+    thirstyAfter: 4,
+    wiltingAfter: 10,
+    deadAfter: 21,
+    stagesFrom: [0, 3, 7, 14, 30, 60, 100, 180],
+    seedsFrom: 60,
+    seedsEach: 2,
+  },
+  flower: {
+    thirstyAfter: 2,
+    wiltingAfter: 5,
+    deadAfter: 11,
+    stagesFrom: [0, 2, 4, 7, 15, 30, 50, 90],
+    seedsFrom: 30,
+    seedsEach: 1,
+  },
+};
 
 /** Growth days lost when a wilting plant is revived. */
 export const WILT_PENALTY_DAYS = 5;
@@ -12,16 +43,16 @@ export const WILT_PENALTY_DAYS = 5;
 /** Seconds on one Bible chapter before reading counts as watering. */
 export const READ_SECONDS_TO_WATER = 30;
 
-/** Stage names and the growthDays at which each begins, in order. */
-export const STAGES = [
-  { name: "Seed", from: 0 },
-  { name: "Sprout", from: 3 },
-  { name: "Seedling", from: 7 },
-  { name: "Young plant", from: 14 },
-  { name: "Sapling", from: 30 },
-  { name: "Tree", from: 60 },
-  { name: "Great tree", from: 100 },
-  { name: "Fruit-bearing", from: 180 },
+/** The eight stage names, in order. */
+export const STAGE_NAMES = [
+  "Seed",
+  "Sprout",
+  "Seedling",
+  "Young plant",
+  "Sapling",
+  "Tree",
+  "Great tree",
+  "Fruit-bearing",
 ] as const;
 
 /** Names for the last four stages of plants that are not trees. */
@@ -36,12 +67,8 @@ export const FLOWER_LATE_STAGE_NAMES = [
 export const GARDEN_SIZE = 5;
 export const POUCH_SIZE = 5;
 
-/** The growthDays at which a plant starts giving seeds of its own species (Tree). */
-export const SEEDS_FROM_DAYS = 60;
 /** Growth days between seeds. Rarer plants give them more slowly. */
 export const HARVEST_EVERY_DAYS: Record<Rarity, number> = { common: 7, uncommon: 14, rare: 28 };
-/** The growthDays at which a plant gives its one random seed (Fruit-bearing). */
-export const GIFT_SEED_DAYS = 180;
 /** The chance of each tier in a random draw. */
 export const RARITY_CHANCE: Record<Rarity, number> = { common: 0.7, uncommon: 0.25, rare: 0.05 };
 
@@ -59,7 +86,7 @@ export interface Species {
   id: string;
   name: string;
   rarity: Rarity;
-  kind: "tree" | "flower";
+  kind: Kind;
   leaf: string;
   /** Fruit colour for trees, petal colour for flowers. */
   accent: string;

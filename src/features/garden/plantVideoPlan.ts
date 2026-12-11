@@ -1,8 +1,8 @@
 // The timeline of the share video: a seed, the plant growing through every
 // stage it has reached while a day counter runs, the plant as it is today,
 // then an invitation. Pure: no browser, so it can be unit tested.
-import { STAGES } from "./gardenConstants";
-import { stageFor } from "./gardenRules";
+import { KIND_RULES } from "./gardenConstants";
+import { kindOf, stageFor } from "./gardenRules";
 
 export const VIDEO_FPS = 30;
 
@@ -26,6 +26,7 @@ const OLD_GONE_BY = 0.75;
 const FADE_S = 0.5;
 
 export interface VideoPlan {
+  species: string;
   growthDays: number;
   /** The stage the plant has reached. */
   stage: number;
@@ -38,13 +39,13 @@ export interface VideoPlan {
   total: number;
 }
 
-export function videoPlan(growthDays: number): VideoPlan {
-  const stage = stageFor(growthDays).index;
+export function videoPlan(species: string, growthDays: number): VideoPlan {
+  const stage = stageFor(species, growthDays);
   const perStage = stage ? Math.min(STAGE_MAX_S, Math.max(STAGE_MIN_S, GROW_S / stage)) : 0;
   const growAt = SEED_S;
   const todayAt = growAt + perStage * stage;
   const inviteAt = todayAt + TODAY_S;
-  return { growthDays, stage, perStage, growAt, todayAt, inviteAt, total: inviteAt + INVITE_S };
+  return { species, growthDays, stage, perStage, growAt, todayAt, inviteAt, total: inviteAt + INVITE_S };
 }
 
 export interface VideoMoment {
@@ -82,8 +83,9 @@ export function videoMomentAt(plan: VideoPlan, t: number): VideoMoment {
   const at = (t - plan.growAt) / perStage;
   const i = Math.min(stage, 1 + Math.floor(at));
   const within = at - (i - 1);
-  const first = STAGES[i].from;
-  const last = i < stage ? STAGES[i + 1].from : growthDays;
+  const from = KIND_RULES[kindOf(plan.species)].stagesFrom;
+  const first = from[i];
+  const last = i < stage ? from[i + 1] : growthDays;
   const old = 1 - unit((within - OLD_FADES_FROM) / (OLD_GONE_BY - OLD_FADES_FROM));
   return {
     stage: i,

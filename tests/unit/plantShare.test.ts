@@ -61,8 +61,8 @@ describe("plantShareLines", () => {
   });
 
   it("uses the flower stage names and the singular day", () => {
-    expect(plantShareLines({ species: "rose", growthDays: 100, health: "healthy" }).detail).toBe(
-      "Full bloom · 100 days of growth",
+    expect(plantShareLines({ species: "rose", growthDays: 50, health: "healthy" }).detail).toBe(
+      "Full bloom · 50 days of growth",
     );
     expect(plantShareLines({ species: "rose", growthDays: 1, health: "healthy" }).detail).toBe(
       "Seed · 1 day of growth",

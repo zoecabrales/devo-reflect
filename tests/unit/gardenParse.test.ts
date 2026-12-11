@@ -66,3 +66,18 @@ describe("parseGarden", () => {
     ]);
   });
 });
+
+describe("parseGarden: died and waiting seeds", () => {
+  it("keeps real flags and drops anything else", () => {
+    const g = parseGarden({
+      lastWateredOn: "2026-12-01",
+      plants: [
+        { id: "a", species: "rose", dead: true, seedWaiting: true },
+        { id: "b", species: "fig", dead: "yes", seedWaiting: 0 },
+      ],
+    })!;
+    expect(g.plants[0]).toMatchObject({ dead: true, seedWaiting: true });
+    expect(g.plants[1]).not.toHaveProperty("dead");
+    expect(g.plants[1]).not.toHaveProperty("seedWaiting");
+  });
+});
