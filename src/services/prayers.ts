@@ -1,3 +1,4 @@
+import { requireLoaded } from "@/src/utils/requireLoaded";
 import {
   addDoc,
   collection,
@@ -25,7 +26,7 @@ function prayersRef(uid: string) {
 
 export async function loadPrayers(uid: string): Promise<PrayerRequest[]> {
   const q = query(prayersRef(uid), orderBy("createdAt", "desc"));
-  const snapshot = await getDocs(q);
+  const snapshot = requireLoaded(await getDocs(q));
   return snapshot.docs.map((d) => {
     const data = d.data();
     return {
