@@ -3,7 +3,8 @@ import { parseSavedDraft, type SavedDraft } from "@/src/utils/journalDraft";
 
 // One unsaved new entry per account, kept on this device so that a failed or
 // unconfirmed save (offline) or a closed tab doesn't lose what was written.
-const key = (uid: string) => `journal-draft:${uid}`;
+export const journalDraftKey = (uid: string) => `journal-draft:${uid}`;
+const key = journalDraftKey;
 
 export async function loadJournalDraft(uid: string): Promise<SavedDraft | null> {
   try {
