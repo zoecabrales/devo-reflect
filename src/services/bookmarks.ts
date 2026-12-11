@@ -1,3 +1,4 @@
+import { requireLoaded } from "@/src/utils/requireLoaded";
 import { formatVerseNumbers } from "@/src/utils/verseNumbers";
 import {
     collection,
@@ -71,7 +72,7 @@ function bookmarksRef(uid: string) {
 export async function loadBookmarks(uid: string): Promise<BookmarkedVerse[]> {
   if (!uid) return [];
   const q = query(bookmarksRef(uid), orderBy("createdAt", "desc"));
-  const snapshot = await getDocs(q);
+  const snapshot = requireLoaded(await getDocs(q));
   return snapshot.docs.map((d) => {
     const data = d.data();
     return {

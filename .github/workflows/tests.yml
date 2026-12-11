@@ -1,6 +1,7 @@
 # Runs the type check, lint, unit tests and Firestore rules tests on every
-# push to dev or release and on pull requests. A ✕ on GitHub means something
-# broke.
+# push to dev or release and on pull requests, and a browser smoke test of the
+# built web app (its own job, so the two run side by side). A ✕ on GitHub
+# means something broke.
 name: Tests
 
 on:
@@ -45,3 +46,31 @@ jobs:
         run: |
           npm install -g firebase-tools@15
           npm run test:rules
+
+  # Builds the web app against the emulators and drives it in Chrome: sign in,
+  # read a chapter, switch version, go offline and read again.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - run: npm ci
+
+      - name: Browser smoke test
+        run: |
+          npm install -g firebase-tools@15
+          npm run test:smoke
+        env:
+          # Chrome comes preinstalled on GitHub's Ubuntu runners
+          CHROME_PATH: /usr/bin/google-chrome
