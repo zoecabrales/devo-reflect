@@ -58,22 +58,25 @@ the garden as a private, trusted record and keep rankings out of it.
 ## Names and moderation
 
 A name on the board is written by its owner and seen by strangers. To remove
-someone: delete `leaderboard/{uid}` in the Firebase console and create an
-empty `leaderboardBans/{uid}`, which stops them joining again. There is no
-in-app report button yet.
+someone: in the Firebase console, first create an empty document in
+`leaderboardBans` with the same id as their entry, which stops them joining
+again, then delete the entry. There is no in-app report button yet.
+
+Others can list the board, so an entry is saved under a one-way scramble
+(SHA-256) of the account id. The board never reveals account ids.
 
 ## Saved data
 
 New collections only. No existing document changes. No new index.
 
 ```ts
-leaderboard/{uid} {
+leaderboard/{sha256(uid)} {
   name: string;        // 1 to 30 characters
   recent: number[];    // day numbers counted, oldest first, at most 30
   lastDay: number;     // the last of them, 0 before the first
   joinedAt: timestamp;
 }
-leaderboardBans/{uid} {}   // written only from the console
+leaderboardBans/{sha256(uid)} {}   // written only from the console
 ```
 
 A day number is `floor((time in ms + 8 hours) / one day)`.

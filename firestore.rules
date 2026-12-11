@@ -123,15 +123,21 @@ service cloud.firestore {
     function boardDay() {
       return int((request.time.toMillis() + 28800000) / 86400000);
     }
-    // Added from the console to keep someone off the board
-    function bannedFromBoard() {
-      return exists(/databases/$(database)/documents/leaderboardBans/$(request.auth.uid));
+    // Others can list the board, so entries are saved under a one-way scramble
+    // of the account id (boardId in boardRules.ts), never the id itself
+    function ownsEntry(entryId) {
+      return request.auth != null
+        && entryId == hashing.sha256(request.auth.uid).toHexString().lower();
     }
-    match /leaderboard/{uid} {
+    // Added from the console, under the entry's id, to keep someone off
+    function bannedFromBoard(entryId) {
+      return exists(/databases/$(database)/documents/leaderboardBans/$(entryId));
+    }
+    match /leaderboard/{entryId} {
       allow read: if verified();
       allow create: if verified()
-        && request.auth.uid == uid
-        && !bannedFromBoard()
+        && ownsEntry(entryId)
+        && !bannedFromBoard(entryId)
         && request.resource.data.keys().hasOnly(["name", "recent", "lastDay", "joinedAt"])
         && request.resource.data.name is string
         && request.resource.data.name.trim().size() > 0
@@ -142,8 +148,8 @@ service cloud.firestore {
             || (request.resource.data.recent == [boardDay()]
               && request.resource.data.lastDay == boardDay()));
       allow update: if verified()
-        && request.auth.uid == uid
-        && !bannedFromBoard()
+        && ownsEntry(entryId)
+        && !bannedFromBoard(entryId)
         && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(["recent", "lastDay"])
         && resource.data.lastDay < boardDay()
@@ -153,7 +159,7 @@ service cloud.firestore {
              == (resource.data.recent.size() < 30
                    ? resource.data.recent
                    : resource.data.recent[1:30]).concat([boardDay()]);
-      allow delete: if request.auth != null && request.auth.uid == uid;
+      allow delete: if ownsEntry(entryId);
     }
 
     // A verse shared with the author's connections at the time of sharing

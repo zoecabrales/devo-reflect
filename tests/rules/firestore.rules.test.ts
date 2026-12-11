@@ -22,7 +22,7 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
-import { dayNumber } from "@/src/features/leaderboard/boardRules";
+import { boardId, dayNumber } from "@/src/features/leaderboard/boardRules";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 
@@ -457,9 +457,10 @@ describe("leaderboard", () => {
     joinedAt: serverTimestamp(),
     ...overrides,
   });
-  const ref = (db: ReturnType<typeof as>, uid = "alice") => doc(db, "leaderboard", uid);
+  const ref = (db: ReturnType<typeof as>, uid = "alice") =>
+    doc(db, "leaderboard", boardId(uid));
   const seeded = (recent: number[]) =>
-    seed("leaderboard/alice", {
+    seed(`leaderboard/${boardId("alice")}`, {
       name: "Alice",
       recent,
       lastDay: recent[recent.length - 1] ?? 0,
@@ -544,12 +545,39 @@ describe("leaderboard", () => {
   });
 
   it("stays closed to someone banned, who cannot lift the ban", async () => {
-    await seed("leaderboardBans/alice", {});
+    await seed(`leaderboardBans/${boardId("alice")}`, {});
     await assertFails(setDoc(ref(as(ALICE)), entry()));
     await seeded([]);
     await assertFails(updateDoc(ref(as(ALICE)), { recent: [today()], lastDay: today() }));
-    await assertFails(deleteDoc(doc(as(ALICE), "leaderboardBans/alice")));
+    await assertFails(deleteDoc(doc(as(ALICE), `leaderboardBans/${boardId("alice")}`)));
     await assertFails(setDoc(doc(as(BOB), "leaderboardBans/carol"), {}));
+    // They can still take their entry down
+    await assertFails(getDoc(doc(as(ALICE), `leaderboardBans/${boardId("alice")}`)));
+    await assertSucceeds(deleteDoc(ref(as(ALICE))));
+  });
+
+  it("is saved under a scramble of the account id, not the id", async () => {
+    await assertFails(setDoc(doc(as(ALICE), "leaderboard/alice"), entry()));
+  });
+
+  it("can't be written over, or cleared and re-joined for a second day", async () => {
+    const day = today();
+    await seeded([day - 2, day]);
+    await assertFails(setDoc(ref(as(ALICE)), entry()));
+    await assertFails(setDoc(ref(as(ALICE)), entry({ name: "Champion" })));
+    await assertSucceeds(deleteDoc(ref(as(ALICE))));
+    // A new entry can hold today at most, so nothing is gained
+    await assertFails(
+      setDoc(ref(as(ALICE)), entry({ recent: [day - 2, day], lastDay: day })),
+    );
+  });
+
+  it("is closed to unverified and signed-out users", async () => {
+    await seeded([]);
+    await assertFails(updateDoc(ref(as(ALICE, false)), { recent: [today()], lastDay: today() }));
+    await assertFails(setDoc(ref(signedOut(), "bob"), entry()));
+    await assertFails(deleteDoc(ref(signedOut())));
+    await assertFails(getDocs(collection(as(BOB, false), "leaderboard")));
   });
 });
 

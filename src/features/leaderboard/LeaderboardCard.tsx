@@ -2,9 +2,13 @@ import { LEADERBOARD_ENABLED } from "@/src/constants/features";
 import type { Theme } from "@/src/constants/theme";
 import { useAppTheme } from "@/src/contexts/ThemeContext";
 import { auth } from "@/src/services/firebase";
-import { loadGarden } from "@/src/services/garden";
-import { joinBoard, leaveBoard, loadBoard, loadMyEntry } from "@/src/services/leaderboard";
-import { dateKeyOf } from "@/src/utils/dateKey";
+import {
+  joinBoard,
+  leaveBoard,
+  loadBoard,
+  loadMyEntry,
+  retryDevotion,
+} from "@/src/services/leaderboard";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
@@ -12,6 +16,7 @@ import {
   type BoardEntry,
   BOARD_NAME_MAX,
   BOARD_TOP,
+  boardId,
   boardName,
   dayNumber,
   type Ranked,
@@ -57,7 +62,9 @@ export function LeaderboardCard() {
       setBoard(null);
       setConfirmLeave(false);
       setToday(dayNumber(Date.now()));
-      loadMyEntry(uid)
+      retryDevotion(uid)
+        .catch((error) => console.warn("Leaderboard day not counted:", error))
+        .then(() => loadMyEntry(uid))
         .then(setEntry)
         // Offline: keep what was shown before
         .catch((error) => console.warn("Failed to load the board entry:", error));
@@ -73,20 +80,26 @@ export function LeaderboardCard() {
       await work();
     } catch (error) {
       console.warn("Leaderboard change failed:", error);
-      setNote("That did not work. Check your connection and try again.");
+      setNote(
+        (error as { code?: string }).code === "permission-denied"
+          ? "The board did not accept that. Check that your device's date and time are right."
+          : "That did not work. Check your connection and try again.",
+      );
     } finally {
       setBusy(false);
     }
   }
 
-  const show = async () => setBoard(await loadBoard());
+  const show = async () => {
+    const [mine, all] = await Promise.all([loadMyEntry(uid), loadBoard()]);
+    setToday(dayNumber(Date.now()));
+    setEntry(mine);
+    setBoard(all);
+  };
 
   const join = () =>
     run(async () => {
-      // Already read today? Then today counts from the start
-      const garden = await loadGarden(uid);
-      await joinBoard(uid, name, garden?.lastWateredOn === dateKeyOf(Date.now()));
-      setEntry(await loadMyEntry(uid));
+      await joinBoard(uid, name);
       await show();
     });
 
@@ -101,7 +114,8 @@ export function LeaderboardCard() {
   };
 
   const top = board?.slice(0, BOARD_TOP) ?? [];
-  const own = board?.find((r) => r.uid === uid);
+  const myId = boardId(uid);
+  const own = board?.find((r) => r.id === myId);
   const secondary = [styles.detail, { color: theme.textSecondary }];
   const outline = [styles.button, { borderColor: theme.border }];
 
@@ -144,7 +158,7 @@ export function LeaderboardCard() {
         <View style={styles.list}>
           {top.length === 0 && <Text style={secondary}>Nobody has a day on the board yet.</Text>}
           {top.map((r) => (
-            <Row key={r.uid} row={r} mine={r.uid === uid} theme={theme} />
+            <Row key={r.id} row={r} mine={r.id === myId} theme={theme} />
           ))}
           {own && !top.includes(own) && <Row row={own} mine theme={theme} />}
         </View>

@@ -9,8 +9,8 @@ import {
   scoreOf,
 } from "@/src/features/leaderboard/boardRules";
 
-const entry = (uid: string, recent: number[], name = uid): BoardEntry => ({
-  uid,
+const entry = (id: string, recent: number[], name = id): BoardEntry => ({
+  id,
   name,
   recent,
   lastDay: recent[recent.length - 1] ?? 0,
@@ -66,11 +66,13 @@ describe("names and saved entries", () => {
     expect(boardName("  Ana   Maria ")).toBe("Ana Maria");
     expect(boardName("   ")).toBeNull();
     expect(boardName("x".repeat(40))).toHaveLength(30);
+    // The cut never leaves half an emoji
+    expect(boardName("x".repeat(29) + "🌱")).toBe("x".repeat(29));
   });
 
   it("reads an entry and ignores what is not one", () => {
     expect(parseEntry("u", { name: "A", recent: [1, "2", 3.5], lastDay: 1 })).toEqual({
-      uid: "u",
+      id: "u",
       name: "A",
       recent: [1],
       lastDay: 1,

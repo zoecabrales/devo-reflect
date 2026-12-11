@@ -20,7 +20,7 @@ import {
 } from "firebase/firestore";
 import { reportError } from "./errorReports";
 import { db } from "./firebase";
-import { countToday } from "./leaderboard";
+import { recordDevotion, retryDevotion } from "./leaderboard";
 
 // Firestore path: users/{uid}/garden/main
 // One document per user, holding up to five plants and a pouch of seeds.
@@ -71,6 +71,8 @@ async function readPending(uid: string): Promise<string[]> {
 export async function syncGarden(uid: string, today?: string): Promise<boolean> {
   if (!uid) return false;
   if (today && syncedToday.get(uid) === today) return false;
+  // On app start: a devotion done offline earlier today reaches the board now
+  if (!today && LEADERBOARD_ENABLED) onBoard(retryDevotion(uid));
   const pending = await readPending(uid);
   const dates = today ? [...pending, today] : pending;
   if (dates.length === 0) return false;
@@ -105,8 +107,6 @@ export async function syncGarden(uid: string, today?: string): Promise<boolean> 
   }
 
   await AsyncStorage.removeItem(pendingKey(uid));
-  // A devotion done offline earlier today reaches the board now
-  if (!today && pending.includes(dateKeyOf(Date.now()))) countOnBoard(uid);
   // Skip Firestore for the rest of the day only once today is really
   // watered. A dead garden is not, so it is checked again after replanting
   // (here or on another device).
@@ -114,12 +114,14 @@ export async function syncGarden(uid: string, today?: string): Promise<boolean> 
   return !!today && saved.watered.includes(today);
 }
 
-/** Counts today on the leaderboard for someone who joined it. Never throws. */
-function countOnBoard(uid: string): void {
-  if (!LEADERBOARD_ENABLED) return;
-  countToday(uid).catch((error) => {
+/** Watches a leaderboard count: it must never get in the garden's way. */
+function onBoard(counting: Promise<void>): void {
+  counting.catch((error) => {
     console.warn("Leaderboard day not counted", error);
-    if ((error as { code?: string }).code !== "unavailable") reportError(error);
+    // Offline, or refused (kept off the board, or a wrong device clock):
+    // expected, so not reported
+    const code = (error as { code?: string }).code;
+    if (code !== "unavailable" && code !== "permission-denied") reportError(error);
   });
 }
 
@@ -132,7 +134,7 @@ function countOnBoard(uid: string): void {
 export async function waterFromActivity(uid: string): Promise<void> {
   if (!uid) return;
   // The board counts devotions, not growth: a dead garden still counts
-  countOnBoard(uid);
+  if (LEADERBOARD_ENABLED) onBoard(recordDevotion(uid));
   try {
     if (await syncGarden(uid, dateKeyOf(Date.now()))) emitWatered();
   } catch (error) {

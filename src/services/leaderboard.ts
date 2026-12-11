@@ -1,6 +1,7 @@
 import {
   BOARD_DAYS,
   type BoardEntry,
+  boardId,
   boardName,
   countDay,
   dayNumber,
@@ -8,9 +9,9 @@ import {
   type Ranked,
   rankBoard,
 } from "@/src/features/leaderboard/boardRules";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   collection,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -19,46 +20,57 @@ import {
   query,
   runTransaction,
   serverTimestamp,
-  setDoc,
   where,
 } from "firebase/firestore";
 import { db } from "./firebase";
 
-// Firestore path: leaderboard/{uid}, one entry per person who joined.
+// Firestore path: leaderboard/{boardId(uid)}, one entry per person who joined.
 // The rules only let an entry gain today, once, by the server's clock.
+// Writes are transactions, which fail when offline rather than wait.
 
-const entryDoc = (uid: string) => doc(db, "leaderboard", uid);
+const entryDoc = (uid: string) => doc(db, "leaderboard", boardId(uid));
 /** The most entries read to rank the board. */
 const READ_LIMIT = 500;
 
 /** The day already counted (or found not to be on the board), per user. */
 const settled = new Map<string, number>();
+/** Device mark: the board day of the last devotion done here. */
+const devotionKey = (uid: string) => `board-devotion-day:${uid}`;
+
+const devotedOn = async (uid: string, day: number) =>
+  (await AsyncStorage.getItem(devotionKey(uid))) === String(day);
 
 export async function loadMyEntry(uid: string): Promise<BoardEntry | null> {
   if (!uid) return null;
-  return parseEntry(uid, (await getDoc(entryDoc(uid))).data());
+  return parseEntry(boardId(uid), (await getDoc(entryDoc(uid))).data());
 }
 
 /**
- * Joins the board under `rawName`. `devotedToday` counts today at once, for
- * someone who has already read before joining.
+ * Joins the board under `rawName`, counting today at once for someone who has
+ * already read. Does nothing when already on it (from another device, say).
  */
-export async function joinBoard(uid: string, rawName: string, devotedToday: boolean): Promise<void> {
+export async function joinBoard(uid: string, rawName: string): Promise<void> {
   const name = boardName(rawName);
   if (!uid || !name) throw new Error("A name is needed.");
   const today = dayNumber(Date.now());
-  await setDoc(entryDoc(uid), {
-    name,
-    recent: devotedToday ? [today] : [],
-    lastDay: devotedToday ? today : 0,
-    joinedAt: serverTimestamp(),
+  const devoted = await devotedOn(uid, today);
+  await runTransaction(db, async (tx) => {
+    if ((await tx.get(entryDoc(uid))).exists()) return;
+    tx.set(entryDoc(uid), {
+      name,
+      recent: devoted ? [today] : [],
+      lastDay: devoted ? today : 0,
+      joinedAt: serverTimestamp(),
+    });
   });
   settled.delete(uid);
 }
 
 export async function leaveBoard(uid: string): Promise<void> {
   if (!uid) return;
-  await deleteDoc(entryDoc(uid));
+  await runTransaction(db, async (tx) => {
+    tx.delete(entryDoc(uid));
+  });
   settled.delete(uid);
 }
 
@@ -73,22 +85,34 @@ export async function deleteBoardData(uid: string): Promise<void> {
   } catch (error) {
     if ((error as { code?: string }).code !== "permission-denied") throw error;
   }
+  await AsyncStorage.removeItem(devotionKey(uid));
 }
 
 /**
  * Counts today for someone on the board. Does nothing for everyone else and
  * after the first time each day.
  */
-export async function countToday(uid: string): Promise<void> {
-  if (!uid) return;
+async function countToday(uid: string): Promise<void> {
   const today = dayNumber(Date.now());
   if (settled.get(uid) === today) return;
   await runTransaction(db, async (tx) => {
-    const entry = parseEntry(uid, (await tx.get(entryDoc(uid))).data());
+    const entry = parseEntry(boardId(uid), (await tx.get(entryDoc(uid))).data());
     const next = entry && countDay(entry, today);
     if (next) tx.update(entryDoc(uid), next);
   });
   settled.set(uid, today);
+}
+
+/** A devotion was just done: note it on the device and count it. */
+export async function recordDevotion(uid: string): Promise<void> {
+  if (!uid) return;
+  await AsyncStorage.setItem(devotionKey(uid), String(dayNumber(Date.now())));
+  await countToday(uid);
+}
+
+/** Counts a devotion from earlier today that did not reach the server. */
+export async function retryDevotion(uid: string): Promise<void> {
+  if (uid && (await devotedOn(uid, dayNumber(Date.now())))) await countToday(uid);
 }
 
 /** The board, ranked. Only people with a day in the last BOARD_DAYS appear. */
