@@ -4,7 +4,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { GARDEN_SIZE, POUCH_SIZE, SPECIES } from "./gardenConstants";
-import { stageFor, stageNameFor, statusLine } from "./gardenRules";
+import {
+  isGardenDead,
+  mostInNeed,
+  type Plant,
+  plantHealth,
+  stageFor,
+  stageNameFor,
+  statusLine,
+} from "./gardenRules";
 import { collectBlockedBy, seedStateOf } from "./gardenSeeds";
 import { PlantArt } from "./PlantArt";
 import { PlantShareSheet } from "./PlantShareSheet";
@@ -18,19 +26,19 @@ const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 /**
  * Growth tab: the user's garden. The chosen plant is shown large with its
  * species, stage, days of growth, a status line and any seed it has to give.
- * Below it are the five spots of the garden and the seed pouch. A dead
- * garden offers "Plant a new seed". With Brethren on, seeds can be given and
- * received.
+ * Below it are the five spots of the garden and the seed pouch. A plant that
+ * has died can be removed; when all have, "Plant a new seed" clears the
+ * garden. With Brethren on, seeds can be given and received.
  */
 export function GardenCard() {
   const { theme } = useAppTheme();
   const {
     garden,
-    health,
     pouch,
     today,
     loaded,
     replant,
+    remove,
     collect,
     plant,
     trade,
@@ -52,9 +60,18 @@ export function GardenCard() {
 
   const plants = garden?.plants ?? [];
   const shown = plants.find((p) => p.id === chosenId) ?? plants[0];
-  const stage = stageFor(shown?.growthDays ?? 0);
+  const healthOf = (p: Plant) => plantHealth(p, garden?.lastWateredOn ?? today, today);
+  const stage = shown ? stageFor(shown.species, shown.growthDays) : 0;
+  const health = shown ? healthOf(shown) : null;
   const dead = health === "dead";
-  const hasRoom = plants.length < GARDEN_SIZE && !dead;
+  const allDead = !!garden && isGardenDead(garden, today);
+  const hasRoom = plants.length < GARDEN_SIZE && !allDead;
+  // Another plant that is worse off than the one shown
+  const needy = garden ? mostInNeed(garden, today) : null;
+  const warn =
+    needy && shown && needy !== shown && ["thirsty", "wilting"].includes(healthOf(needy))
+      ? `${speciesOf(needy.species)?.name ?? "Another plant"}: ${statusLine(needy, garden!.lastWateredOn, today)}`
+      : null;
 
   /** Runs a garden change; `done` is the note to show when it worked. */
   async function run(change: () => Promise<boolean>, done: string) {
@@ -74,11 +91,14 @@ export function GardenCard() {
 
   // The seed the shown plant has to give, and what stands in the way
   const seed = shown && garden && !dead ? seedStateOf(shown) : null;
-  const blocked = garden ? collectBlockedBy(garden, today) : null;
+  const blocked = shown && garden ? collectBlockedBy(garden, shown, today) : null;
   let seedLine: string | null = null;
   if (seed?.ready && blocked === "unhealthy") seedLine = "Water it back to health to collect its seed";
   else if (seed?.ready && blocked === "full") seedLine = "Your pouch is full. Plant or trade seeds to collect more";
   else if (seed && !seed.ready) seedLine = `Next seed in ${days(seed.daysLeft)} of growth`;
+
+  // How many seeds the Collect button will actually put in the pouch
+  const taking = seed?.ready === "own" ? Math.min(seed.count, POUCH_SIZE - pouch.length) : 1;
 
   const outline = [styles.button, styles.outline, { borderColor: theme.border }];
 
@@ -94,7 +114,7 @@ export function GardenCard() {
       <View style={styles.top}>
         <PlantArt
           species={shown?.species ?? SPECIES[0].id}
-          stage={stage.index}
+          stage={stage}
           health={health ?? "healthy"}
         />
         <View style={styles.body}>
@@ -107,13 +127,24 @@ export function GardenCard() {
                 {stageNameFor(shown.species, shown.growthDays)} · {days(shown.growthDays)} of growth
               </Text>
               <Text style={[styles.status, { color: theme.text }]}>
-                {statusLine(garden.lastWateredOn, today)}
+                {statusLine(shown, garden.lastWateredOn, today)}
               </Text>
+              {warn && <Text style={[styles.detail, { color: theme.text }]}>{warn}</Text>}
               {seedLine && (
                 <Text style={[styles.detail, { color: theme.textSecondary }]}>{seedLine}</Text>
               )}
               <View style={styles.buttons}>
-                {dead && (
+                {dead && !allDead && (
+                  <Pressable
+                    onPress={() => run(() => remove(shown.id), "Removed. That spot is free again.")}
+                    disabled={busy}
+                    accessibilityRole="button"
+                    style={[styles.button, { backgroundColor: theme.primary }]}
+                  >
+                    <Text style={[styles.buttonText, { color: theme.primaryText }]}>Remove</Text>
+                  </Pressable>
+                )}
+                {allDead && (
                   <Pressable
                     onPress={() => run(replant, "The garden is cleared. Water today to plant a new seed.")}
                     disabled={busy}
@@ -132,7 +163,7 @@ export function GardenCard() {
                         () => collect(shown.id),
                         seed.ready === "gift"
                           ? "A surprise seed is in your pouch."
-                          : `${speciesOf(shown.species)?.name ?? "A"} seed added to your pouch.`,
+                          : `${taking} ${speciesOf(shown.species)?.name ?? ""} ${taking === 1 ? "seed" : "seeds"} added to your pouch.`,
                       )
                     }
                     disabled={busy}
@@ -140,7 +171,7 @@ export function GardenCard() {
                     style={[styles.button, { backgroundColor: theme.primary }]}
                   >
                     <Text style={[styles.buttonText, { color: theme.primaryText }]}>
-                      {seed.ready === "gift" ? "Collect surprise seed" : "Collect seed"}
+                      {seed.ready === "gift" ? "Collect surprise seed" : taking === 1 ? "Collect seed" : `Collect ${taking} seeds`}
                     </Text>
                   </Pressable>
                 )}
@@ -158,8 +189,8 @@ export function GardenCard() {
               <Text style={[styles.title, { color: theme.text }]}>Your seed is waiting</Text>
               <Text style={[styles.detail, { color: theme.textSecondary }]}>
                 {pouch.length > 0
-                  ? "Read or journal today to plant a new seed, or plant one from your pouch. Water your garden each day and it grows. Leave it for 15 days and it dies."
-                  : "Read or journal today to plant it. Water it each day and it grows. Leave it for 15 days and it dies."}
+                  ? "Read or journal today to plant a new seed, or plant one from your pouch. Water your garden each day and it grows. Left without water, flowers die after 11 days and trees after 21."
+                  : "Read or journal today to plant it. Water it each day and it grows. Left without water, a flower dies after 11 days and a tree after 21."}
               </Text>
             </>
           )}
@@ -199,14 +230,14 @@ export function GardenCard() {
                 );
               }
               const on = p === shown;
-              const ready = !dead && seedStateOf(p).ready !== null;
+              const ready = healthOf(p) !== "dead" && seedStateOf(p).ready !== null;
               return (
                 <Pressable
                   key={p.id}
                   onPress={() => setChosenId(p.id)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: on }}
-                  accessibilityLabel={`${speciesOf(p.species)?.name ?? "Plant"}, ${stageNameFor(p.species, p.growthDays)}${ready ? ", has a seed" : ""}`}
+                  accessibilityLabel={`${speciesOf(p.species)?.name ?? "Plant"}, ${stageNameFor(p.species, p.growthDays)}${healthOf(p) === "dead" ? ", has died" : ready ? ", has a seed" : ""}`}
                   style={[
                     styles.spot,
                     { borderColor: on ? theme.primary : theme.border, borderWidth: on ? 2 : 1 },
@@ -214,8 +245,8 @@ export function GardenCard() {
                 >
                   <PlantArt
                     species={p.species}
-                    stage={stageFor(p.growthDays).index}
-                    health={health ?? "healthy"}
+                    stage={stageFor(p.species, p.growthDays)}
+                    health={healthOf(p)}
                     size={52}
                   />
                   {ready && <View style={[styles.dot, { backgroundColor: theme.primary }]} />}
@@ -231,7 +262,7 @@ export function GardenCard() {
             </Text>
             {pouch.length === 0 ? (
               <Text style={[styles.detail, { color: theme.textSecondary }]}>
-                Healthy plants give seeds once they reach Tree stage (60 days of growth).
+                Healthy plants give seeds: flowers from 30 days of growth, trees from 60, two at a time.
               </Text>
             ) : (
               <>
@@ -287,7 +318,7 @@ export function GardenCard() {
                   />
                 )}
                 <Text style={[styles.detail, { color: theme.textSecondary }]}>
-                  {dead
+                  {allDead
                     ? "Clear the garden with “Plant a new seed” before planting from your pouch."
                     : BRETHREN_ENABLED
                       ? hasRoom

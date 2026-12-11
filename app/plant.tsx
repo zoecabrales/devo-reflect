@@ -68,7 +68,7 @@ export default function SharedPlantPage() {
           >
             <PlantArt
               species={plant?.species ?? "olive"}
-              stage={plant ? stageFor(plant.growthDays).index : 0}
+              stage={plant ? stageFor(plant.species, plant.growthDays) : 0}
               health={plant?.health ?? "healthy"}
               size={artSize}
             />

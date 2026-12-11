@@ -1,9 +1,10 @@
 import {
   daysBetween,
   pickSpecies,
-  healthFor,
   stageFor,
   stageNameFor,
+  mostInNeed,
+  plantHealth,
   statusLine,
   water,
   waterAll,
@@ -33,36 +34,51 @@ describe("daysBetween", () => {
   });
 });
 
-describe("healthFor", () => {
+const at = (species: string, over: object = {}) => ({
+  id: species, species, plantedOn: "2026-01-01", growthDays: 20, ...over,
+});
+
+describe("plantHealth", () => {
   it.each([
-    ["2026-12-01", "healthy"], // 0 days
-    ["2026-12-03", "healthy"], // 2
-    ["2026-12-04", "thirsty"], // 3
-    ["2026-12-07", "thirsty"], // 6
-    ["2026-12-08", "wilting"], // 7
-    ["2026-12-15", "wilting"], // 14
-    ["2026-12-16", "dead"], // 15
-    ["2027-03-01", "dead"],
-  ])("watered 2026-12-01, today %s is %s", (today, expected) => {
-    expect(healthFor("2026-12-01", today)).toBe(expected);
+    // days after 2026-12-01, tree (olive), flower (rose)
+    ["2026-12-02", "healthy", "healthy"], // 1
+    ["2026-12-03", "healthy", "thirsty"], // 2
+    ["2026-12-05", "thirsty", "thirsty"], // 4
+    ["2026-12-06", "thirsty", "wilting"], // 5
+    ["2026-12-11", "wilting", "wilting"], // 10
+    ["2026-12-12", "wilting", "dead"], // 11
+    ["2026-12-21", "wilting", "dead"], // 20
+    ["2026-12-22", "dead", "dead"], // 21
+  ])("on %s a tree is %s and a flower %s", (today, tree, flower) => {
+    expect(plantHealth(at("olive"), "2026-12-01", today)).toBe(tree);
+    expect(plantHealth(at("rose"), "2026-12-01", today)).toBe(flower);
+  });
+
+  it("keeps a plant marked dead that way", () => {
+    expect(plantHealth(at("olive", { dead: true }), "2026-12-01", "2026-12-01")).toBe("dead");
+  });
+
+  it("starts a seed planted into a neglected garden fresh", () => {
+    const seed = at("rose", { plantedOn: "2026-12-15", growthDays: 0 });
+    expect(plantHealth(seed, "2026-12-01", "2026-12-15")).toBe("healthy");
+    expect(plantHealth(seed, "2026-12-01", "2026-12-26")).toBe("dead");
+  });
+
+  it("treats an unknown species as a tree", () => {
+    expect(plantHealth(at("triffid"), "2026-12-01", "2026-12-12")).toBe("wilting");
   });
 });
 
 describe("stageFor", () => {
   it.each([
-    [0, 0, "Seed"],
-    [2, 0, "Seed"],
-    [3, 1, "Sprout"],
-    [7, 2, "Seedling"],
-    [14, 3, "Young plant"],
-    [30, 4, "Sapling"],
-    [60, 5, "Tree"],
-    [100, 6, "Great tree"],
-    [179, 6, "Great tree"],
-    [180, 7, "Fruit-bearing"],
-    [999, 7, "Fruit-bearing"],
-  ])("%i growth days is stage %i (%s)", (days, index, name) => {
-    expect(stageFor(days)).toEqual({ index, name });
+    [0, 0], [2, 0], [3, 1], [7, 2], [14, 3], [30, 4], [60, 5], [100, 6], [179, 6], [180, 7], [999, 7],
+  ])("a tree at %i growth days is stage %i", (days, index) => {
+    expect(stageFor("olive", days)).toBe(index);
+  });
+  it.each([
+    [0, 0], [1, 0], [2, 1], [4, 2], [7, 3], [15, 4], [30, 5], [50, 6], [89, 6], [90, 7],
+  ])("a flower at %i growth days is stage %i", (days, index) => {
+    expect(stageFor("rose", days)).toBe(index);
   });
 });
 
@@ -72,12 +88,12 @@ describe("stageNameFor", () => {
     expect(stageNameFor("olive", 60)).toBe("Tree");
     expect(stageNameFor("olive", 180)).toBe("Fruit-bearing");
   });
-  it("uses flower names for the last four stages of flowers", () => {
-    expect(stageNameFor("rose", 14)).toBe("Young plant");
-    expect(stageNameFor("rose", 30)).toBe("Budding");
-    expect(stageNameFor("rose", 60)).toBe("Flowering");
-    expect(stageNameFor("rose", 100)).toBe("Full bloom");
-    expect(stageNameFor("rose", 180)).toBe("Flourishing");
+  it("uses flower names and days for flowers", () => {
+    expect(stageNameFor("rose", 7)).toBe("Young plant");
+    expect(stageNameFor("rose", 15)).toBe("Budding");
+    expect(stageNameFor("rose", 30)).toBe("Flowering");
+    expect(stageNameFor("rose", 50)).toBe("Full bloom");
+    expect(stageNameFor("rose", 90)).toBe("Flourishing");
   });
   it("falls back to the tree names for an unknown species", () => {
     expect(stageNameFor("nope", 60)).toBe("Tree");
@@ -129,15 +145,33 @@ describe("water", () => {
   });
 
   it("takes 5 days off a wilting plant, then adds the day", () => {
-    expect(water(garden("2026-12-01", 20), "2026-12-10", first)?.plants[0].growthDays).toBe(16);
+    expect(water(garden("2026-12-01", 20), "2026-12-11", first)?.plants[0].growthDays).toBe(16);
   });
 
   it("never takes a wilting plant below zero", () => {
-    expect(water(garden("2026-12-01", 2), "2026-12-10", first)?.plants[0].growthDays).toBe(1);
+    expect(water(garden("2026-12-01", 2), "2026-12-11", first)?.plants[0].growthDays).toBe(1);
   });
 
-  it("cannot water a dead plant", () => {
-    expect(water(garden("2026-12-01", 20), "2026-12-16", first)).toBeNull();
+  it("cannot water a garden where everything has died", () => {
+    expect(water(garden("2026-12-01", 20), "2026-12-22", first)).toBeNull();
+  });
+
+  it("marks the flowers that died and carries on with the living", () => {
+    const mixed = { lastWateredOn: "2026-12-01", plants: [at("rose"), at("olive")] };
+    const g = water(mixed, "2026-12-13", first)!;
+    expect(g.plants[0]).toMatchObject({ dead: true, growthDays: 20 });
+    expect(g.plants[1].growthDays).toBe(16); // the tree was wilting
+    // The next day the flower is still dead and the tree grows on
+    const next = water(g, "2026-12-14", first)!;
+    expect(plantHealth(next.plants[0], next.lastWateredOn, "2026-12-14")).toBe("dead");
+    expect(next.plants[0].growthDays).toBe(20);
+    expect(next.plants[1].growthDays).toBe(17);
+  });
+
+  it("sets back each wilting plant by its own clock", () => {
+    const mixed = { lastWateredOn: "2026-12-01", plants: [at("rose"), at("olive")] };
+    const g = water(mixed, "2026-12-07", first)!; // 6 days: flower wilting, tree thirsty
+    expect(g.plants.map((p) => p.growthDays)).toEqual([16, 21]);
   });
 
   it("does not change the garden it was given", () => {
@@ -177,13 +211,26 @@ describe("waterAll", () => {
 });
 
 describe("statusLine", () => {
+  const line = (species: string, watered: string) => statusLine(at(species), watered, "2026-12-22");
   it("describes each state", () => {
-    expect(statusLine("2026-12-06", "2026-12-06")).toBe("Watered today");
-    expect(statusLine("2026-12-05", "2026-12-06")).toBe("Water it today");
-    expect(statusLine("2026-12-02", "2026-12-06")).toBe("Thirsty: 4 days without water");
-    expect(statusLine("2026-11-27", "2026-12-06")).toBe("Wilting: 6 days left to save it");
-    expect(statusLine("2026-11-22", "2026-12-06")).toBe("Wilting: 1 day left to save it");
-    expect(statusLine("2026-11-01", "2026-12-06")).toBe("This plant has died");
+    expect(line("olive", "2026-12-22")).toBe("Watered today");
+    expect(line("olive", "2026-12-21")).toBe("Water it today");
+    expect(line("olive", "2026-12-18")).toBe("Thirsty: 4 days without water");
+    expect(line("olive", "2026-12-08")).toBe("Wilting: 7 days left to save it");
+    expect(line("rose", "2026-12-12")).toBe("Wilting: 1 day left to save it");
+    expect(line("rose", "2026-12-11")).toBe("This plant has died");
+  });
+});
+
+describe("mostInNeed", () => {
+  const g = (plants: ReturnType<typeof at>[]) => ({ lastWateredOn: "2026-12-01", plants });
+
+  it("is the living plant with the least time left", () => {
+    expect(mostInNeed(g([at("olive"), at("rose")]), "2026-12-04")?.species).toBe("rose");
+  });
+  it("passes over dead plants, and is null when none live", () => {
+    expect(mostInNeed(g([at("rose"), at("olive")]), "2026-12-13")?.species).toBe("olive");
+    expect(mostInNeed(g([at("rose")]), "2026-12-13")).toBeNull();
   });
 });
 

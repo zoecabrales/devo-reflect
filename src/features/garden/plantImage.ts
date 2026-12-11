@@ -221,7 +221,7 @@ export async function renderPlantImage(plant: SharedPlant, format: ImageFormat):
   const footerY = h - 150 - (story ? 80 : 0);
   const box = story ? 900 : 640;
   const top = story ? 300 : 40;
-  const stage = stageFor(plant.growthDays).index;
+  const stage = stageFor(plant.species, plant.growthDays);
   drawPlant(ctx, plant.species, stage, plant.health, (w - box) / 2, top, box, {
     soilSize: soilSize(plant.species, grownShare(plant.species, stage)),
   });

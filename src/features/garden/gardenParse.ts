@@ -24,6 +24,8 @@ function parsePlant(raw: unknown, index: number, lastWateredOn: string): Plant |
   };
   if (!isCount(p.harvestedAt)) delete plant.harvestedAt;
   if (p.giftSeedGiven !== true) delete plant.giftSeedGiven;
+  if (p.seedWaiting !== true) delete plant.seedWaiting;
+  if (p.dead !== true) delete plant.dead;
   return plant;
 }
 
