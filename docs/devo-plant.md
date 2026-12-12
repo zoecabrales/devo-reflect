@@ -63,7 +63,7 @@ There are 31 kinds of plant:
 - **11 flowers and grasses:** lily, rose, sunflower, hyssop, wheat, barley, flax,
   mint, saffron crocus, spikenard and aloe.
 
-Some are rarer than others. 14 kinds are common, 10 uncommon, 5 rare and 2
+Some are rarer than others. 16 kinds are common, 8 uncommon, 5 rare and 2
 **ultra rare** (tamarisk and saffron crocus). A random seed is common
 about 70% of the time, uncommon 24.5%, rare 5% and ultra rare 0.5%, so each ultra
 rare plant is about 1 in 400.
