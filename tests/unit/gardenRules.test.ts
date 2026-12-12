@@ -2,6 +2,7 @@ import {
   daysBetween,
   pickSpecies,
   stageFor,
+  stageName,
   stageNameFor,
   mostInNeed,
   plantHealth,
@@ -113,6 +114,21 @@ describe("shrubs", () => {
     expect(SPECIES.filter((s) => s.kind === "shrub").map((s) => s.id).sort()).toEqual([
       "grapevine", "henna", "myrtle", "pomegranate", "rose-of-sharon",
     ]);
+  });
+});
+
+describe("stageName", () => {
+  // The share video names each stage by its number, not by days of growth.
+  it("names every stage of a tree", () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((i) => stageName("olive", i))).toEqual([
+      "Seed", "Sprout", "Seedling", "Young plant", "Sapling", "Tree", "Great tree", "Fruit-bearing",
+    ]);
+  });
+  it("uses the flower names for a flower's late stages", () => {
+    expect([3, 4, 5, 6, 7].map((i) => stageName("rose", i))).toEqual([
+      "Young plant", "Budding", "Flowering", "Full bloom", "Flourishing",
+    ]);
+    expect(stageName("rose", 0)).toBe("Seed");
   });
 });
 
