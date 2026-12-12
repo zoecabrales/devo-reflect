@@ -48,7 +48,7 @@ grapevine, saffron crocus and acacia moved in; frankincense, myrrh, henna and
 spikenard moved out).
 
 Every random draw (the starting seed, the pouch trade, the Fruit-bearing reward)
-is weighted by rarity, roughly 70% common, 25% uncommon, 5% rare. The percentages
+is weighted by rarity, 70% common, 24.5% uncommon, 5% rare and 0.5% ultra rare. The percentages
 and harvest intervals are starting values and can be tuned. Species can be added
 or moved between tiers after launch, but never removed or renamed.
 
