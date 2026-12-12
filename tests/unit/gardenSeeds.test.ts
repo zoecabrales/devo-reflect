@@ -39,6 +39,11 @@ describe("seedStateOf", () => {
     expect(seedStateOf(plant({ species: "rose", growthDays: 30 }))).toEqual(own(1));
   });
 
+  it("gives two seeds from a shrub, from 45 growth days", () => {
+    expect(seedStateOf(plant({ species: "henna", growthDays: 44 }))).toEqual({ ready: null, daysLeft: 1 });
+    expect(seedStateOf(plant({ species: "henna", growthDays: 45 }))).toEqual(own(2));
+  });
+
   it("waits by rarity after seeds are collected", () => {
     const after = (species: string, growthDays: number) =>
       seedStateOf(plant({ species, growthDays, harvestedAt: 60 }));

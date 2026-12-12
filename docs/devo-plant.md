@@ -42,28 +42,28 @@ actually saved.
 
 Each day you water adds one day of growth to every plant in the garden. The
 stage follows from the days of growth. Flowers grow about twice as fast as
-trees:
+trees, and shrubs sit in between:
 
-| Tree stage | at day | Flower stage | at day |
-|---|---|---|---|
-| Seed | 0 | Seed | 0 |
-| Sprout | 3 | Sprout | 2 |
-| Seedling | 7 | Seedling | 4 |
-| Young plant | 14 | Young plant | 7 |
-| Sapling | 30 | Budding | 15 |
-| Tree | 60 | Flowering | 30 |
-| Great tree | 100 | Full bloom | 50 |
-| Fruit-bearing | 180 | Flourishing | 90 |
+| Tree stage | at day | Shrub stage | at day | Flower stage | at day |
+|---|---|---|---|---|---|
+| Seed | 0 | Seed | 0 | Seed | 0 |
+| Sprout | 3 | Sprout | 3 | Sprout | 2 |
+| Seedling | 7 | Seedling | 6 | Seedling | 4 |
+| Young plant | 14 | Young plant | 10 | Young plant | 7 |
+| Sapling | 30 | Young shrub | 22 | Budding | 15 |
+| Tree | 60 | Shrub | 45 | Flowering | 30 |
+| Great tree | 100 | Full shrub | 75 | Full bloom | 50 |
+| Fruit-bearing | 180 | Flourishing | 135 | Flourishing | 90 |
 
-There are 32 kinds of plant:
+There are 31 kinds of plant:
 
-- **19 trees and shrubs:** olive, fig, cedar, palm, pomegranate, almond,
-  mustard, willow, oak, apple, cypress, myrtle, acacia, sycamore fig,
-  frankincense, myrrh, henna, grapevine and tamarisk.
-- **13 flowers and grasses:** lily, rose, sunflower, hyssop, wheat, barley, flax,
-  mint, rose of Sharon, saffron crocus, spikenard and aloe.
+- **15 trees:** olive, fig, cedar, palm, almond, mustard, willow, oak, apple,
+  cypress, acacia, sycamore fig, frankincense, myrrh and tamarisk.
+- **5 shrubs:** pomegranate, myrtle, henna, grapevine and rose of Sharon.
+- **11 flowers and grasses:** lily, rose, sunflower, hyssop, wheat, barley, flax,
+  mint, saffron crocus, spikenard and aloe.
 
-Some are rarer than others. 14 kinds are common, 10 uncommon, 5 rare and 2
+Some are rarer than others. 16 kinds are common, 8 uncommon, 5 rare and 2
 **ultra rare** (tamarisk and saffron crocus). A random seed is common
 about 70% of the time, uncommon 24.5%, rare 5% and ultra rare 0.5%, so each ultra
 rare plant is about 1 in 400.
@@ -72,15 +72,15 @@ rare plant is about 1 in 400.
 
 ## 4. Don't let it dry out
 
-Flowers are quick but delicate; trees are slow but hardy. Days since you last
-watered:
+Flowers are quick but delicate; trees are slow but hardy; shrubs are in
+between. Days since you last watered:
 
-| Flowers | Trees | The plant |
-|---|---|---|
-| 0 to 1 | 0 to 3 | Healthy |
-| 2 to 4 | 4 to 9 | Thirsty: it still grows when you water it |
-| 5 to 10 | 10 to 20 | Wilting: watering revives it, but it loses 5 days of growth |
-| 11 or more | 21 or more | Dead: water can't bring it back |
+| Flowers | Shrubs | Trees | The plant |
+|---|---|---|---|
+| 0 to 1 | 0 to 2 | 0 to 3 | Healthy |
+| 2 to 4 | 3 to 6 | 4 to 9 | Thirsty: it still grows when you water it |
+| 5 to 10 | 7 to 15 | 10 to 20 | Wilting: watering revives it, but it loses 5 days of growth |
+| 11 or more | 16 or more | 21 or more | Dead: water can't bring it back |
 
 A plant that has died stays in its spot until you tap **Remove**; your other
 plants carry on. If every plant has died, tap **Plant a new seed** to clear the
@@ -93,15 +93,16 @@ Pictures of each state: [thirsty](devo-plant/thirsty.jpg),
 ## 5. Collect seeds
 
 - **Seeds of its own kind:** a healthy flower gives **one seed** from 30 days of
-  growth (Flowering). A healthy tree gives **two** from 60 days (Tree). After you
+  growth (Flowering). A healthy shrub gives **two** from 45 days (Shrub). A
+  healthy tree gives **two** from 60 days (Tree). After you
   collect, the next takes 7 more days of growth for a common plant, 14 for an
   uncommon one, 28 for a rare one and 56 for an ultra rare one. Ultra rare
   plants give only one seed at a time, even the tree. A dot on a plant means it has a seed ready.
-- **A surprise seed:** when a plant is fully grown (90 days for a flower, 180 for
+- **A surprise seed:** when a plant is fully grown (90 days for a flower, 135 for a shrub, 180 for
   a tree), it gives one random seed, once.
 
 You can only collect from a healthy plant, and only while your pouch has room.
-If a tree has two seeds and there is room for one, the other waits on the tree.
+If a tree or shrub has two seeds and there is room for one, the other waits on the tree.
 
 ## 6. Your seed pouch and garden spots
 

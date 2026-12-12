@@ -27,15 +27,15 @@ start from them. The plant itself is specified in `2026-12-06-devo-plant-design.
 
 ## Rarity and species
 
-The feature launches with 30 species, so that people start with different plants.
-The twelve already in the code are kept (their ids never change); eighteen are new
+The feature launches with 31 species, so that people start with different plants.
+The twelve already in the code are kept (their ids never change); nineteen are new
 and need ids, art for all eight stages, and care where two look alike (wheat and
 barley, fig and sycamore fig).
 
 | Tier | Species (new ones marked *) |
 |---|---|
-| Common (14) | wheat, barley*, mustard, fig, olive, myrrh*, palm, flax*, mint*, hyssop, henna*, oak*, sunflower, lily |
-| Uncommon (10) | pomegranate, almond, rose, apple*, cypress*, myrtle*, spikenard*, sycamore fig*, rose of Sharon*, frankincense* |
+| Common (16) | wheat, barley*, mustard, fig, olive, myrrh*, palm, flax*, mint*, hyssop, henna*, oak*, sunflower, lily, myrtle*, rose of Sharon* |
+| Uncommon (8) | pomegranate, almond, rose, apple*, cypress*, spikenard*, sycamore fig*, frankincense* |
 | Rare (5) | cedar, willow*, grapevine*, acacia*, aloe* |
 | Ultra rare (2) | tamarisk*, saffron crocus* |
 
