@@ -96,6 +96,18 @@ describe("stageFor", () => {
 });
 
 describe("shrubs", () => {
+  // A saved plant stores only its species, so plants saved before shrubs
+  // existed follow the shrub rules too. This has not been released yet, so
+  // nothing is migrated.
+  it("applies the shrub rules to a plant saved before shrubs existed", () => {
+    const savedMyrtle = { id: "a", species: "myrtle", plantedOn: "2026-01-01", growthDays: 45 };
+    expect(plantHealth(savedMyrtle, "2026-12-01", "2026-12-17")).toBe("dead"); // 16 days, not 21
+    expect(stageFor("myrtle", savedMyrtle.growthDays)).toBe(5);
+    const savedSharon = { id: "b", species: "rose-of-sharon", plantedOn: "2026-01-01", growthDays: 30 };
+    expect(plantHealth(savedSharon, "2026-12-01", "2026-12-16")).toBe("wilting"); // 15 days, not dead at 11
+    expect(stageFor("rose-of-sharon", savedSharon.growthDays)).toBe(4); // was stage 5 as a flower
+  });
+
   it.each([
     [0, 0], [3, 1], [6, 2], [10, 3], [22, 4], [45, 5], [75, 6], [134, 6], [135, 7],
   ])("a shrub at %i growth days is stage %i", (days, index) => {
