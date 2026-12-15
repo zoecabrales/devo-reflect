@@ -3,6 +3,7 @@
 #   typecheck, lint, unit_tests, rules_tests (Firestore emulator),
 #   build (the production web build, as Vercel runs it),
 #   smoke (the web app against the emulators, driven in Chrome),
+#   flag_guard (no file in the repo switches the leaderboard on),
 #   all_checks (passes only when every check above passed; a single check
 #   to require in a branch rule).
 # A ✕ on GitHub means something broke.
@@ -135,9 +136,28 @@ jobs:
           # Chrome comes preinstalled on GitHub's Ubuntu runners
           CHROME_PATH: /usr/bin/google-chrome
 
+  # The leaderboard stays off until its Firestore rules are deployed. It is
+  # switched on by EXPO_PUBLIC_FEATURE_LEADERBOARD=true, so fail if any file
+  # that feeds a build sets it. This sees the repo only: the value in the
+  # Vercel and EAS dashboards has to be checked by hand.
+  flag_guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Leaderboard flag is not switched on in the repo
+        run: |
+          if git grep -nE 'EXPO_PUBLIC_FEATURE_LEADERBOARD[^a-z]*true' -- \
+            app.json eas.json vercel.json '.env*' '.github/workflows/*' \
+            ':!.github/workflows/tests.yml'; then
+            echo "The leaderboard is switched on in a file above. Remove it until the Firestore rules are deployed."
+            exit 1
+          fi
+          echo "Not switched on in app.json, eas.json, vercel.json, .env files or workflows."
+
   all_checks:
     if: ${{ always() }}
-    needs: [typecheck, lint, unit_tests, rules_tests, build, smoke]
+    needs: [typecheck, lint, unit_tests, rules_tests, build, smoke, flag_guard]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
