@@ -166,3 +166,23 @@ Your garden is saved in your account, so it follows you between devices. The
 Privacy Policy and the Terms explain what is stored and who can see it.
 Deleting your account deletes your garden, your board entry and the seeds you
 sent.
+
+## Trying it without waiting
+
+To see what days passing does, run the app against the local Firebase
+emulators and move the saved garden forward with a helper script. It works
+only on the emulator, so it can't touch real accounts.
+
+1. In one terminal: `npm run emulators`.
+2. In another, start the web app against it:
+   `EXPO_PUBLIC_USE_FIREBASE_EMULATOR=true EXPO_PUBLIC_FIREBASE_API_KEY=demo-key EXPO_PUBLIC_FIREBASE_APP_ID=demo-app npx expo start --web`.
+3. Sign up in the app. The emulator asks for email verification: open the link
+   listed at `http://127.0.0.1:9099/emulator/v1/projects/demo-devo-reflect/oobCodes`.
+4. Save a journal entry. That waters the garden and plants your first seed.
+5. Move time with `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 node scripts/plant-time-travel.js <command>`,
+   then reload the Growth tab:
+   - `show`: print the saved garden.
+   - `grow 20`: as if you had watered every day for 20 more days.
+   - `skip 5`: as if 5 days passed with no watering (thirsty, wilting, dead).
+   - `species oak`: change the first plant's species.
+   - `reset`: delete the garden and start again.
