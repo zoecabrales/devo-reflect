@@ -8,8 +8,7 @@ import {
   loadBrand,
   UI_FONT,
 } from "@/src/features/shareImage/verseImage";
-import { STAGES } from "./gardenConstants";
-import { stageNameFor } from "./gardenRules";
+import { stageName } from "./gardenRules";
 import { grownShare, plantHeight, requirePlantArt } from "./plantArtData";
 import { drawPlant } from "./plantImage";
 import { soilSize } from "./plantPose";
@@ -65,7 +64,7 @@ function drawFrame(
   t: number,
   logo: HTMLImageElement | null,
 ) {
-  const plan = videoPlan(plant.growthDays);
+  const plan = videoPlan(plant.species, plant.growthDays);
   const m = videoMomentAt(plan, t);
   const mid = LAYOUT_W / 2;
   ctx.save();
@@ -94,9 +93,7 @@ function drawFrame(
   ctx.fillText(String(m.day), mid, 215);
   ctx.fillStyle = STYLE.muted;
   ctx.font = `500 44px ${UI_FONT}`;
-  const stageName =
-    m.stage === plan.stage ? stageNameFor(plant.species, plant.growthDays) : STAGES[m.stage].name;
-  ctx.fillText(stageName, mid, 430);
+  ctx.fillText(stageName(plant.species, m.stage), mid, 430);
 
   // The plant: stages already passed are healthy; today's is as it really is
   const x = (LAYOUT_W - BOX) / 2;
@@ -181,7 +178,7 @@ export async function renderPlantVideo(
   output.addVideoTrack(source, { frameRate: VIDEO_FPS });
   await output.start();
 
-  const frames = Math.round(videoPlan(plant.growthDays).total * VIDEO_FPS);
+  const frames = Math.round(videoPlan(plant.species, plant.growthDays).total * VIDEO_FPS);
   for (let i = 0; i < frames; i++) {
     if (stop?.()) {
       await output.cancel();

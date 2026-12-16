@@ -4,6 +4,7 @@ import {
   collectBlockedBy,
   collectSeed,
   plantSeed,
+  removeDeadPlant,
   seedStateOf,
   tradePouch,
 } from "@/src/features/garden/gardenSeeds";
@@ -24,34 +25,34 @@ const garden = (over: Partial<Garden> = {}): Garden => ({
   ...over,
 });
 
+const own = (count: number) => ({ ready: "own" as const, count });
+
 describe("seedStateOf", () => {
-  it("has nothing before Tree stage and counts down to it", () => {
+  it("has nothing from a tree before 60 growth days", () => {
     expect(seedStateOf(plant({ growthDays: 59 }))).toEqual({ ready: null, daysLeft: 1 });
     expect(seedStateOf(plant({ growthDays: 0 }))).toEqual({ ready: null, daysLeft: 60 });
   });
 
-  it("has its first seed ready on reaching Tree stage", () => {
-    expect(seedStateOf(plant({ growthDays: 60 }))).toEqual({ ready: "own" });
+  it("gives two seeds from a tree and one from a flower, a flower from 30 days", () => {
+    expect(seedStateOf(plant({ growthDays: 60 }))).toEqual(own(2));
+    expect(seedStateOf(plant({ species: "rose", growthDays: 29 }))).toEqual({ ready: null, daysLeft: 1 });
+    expect(seedStateOf(plant({ species: "rose", growthDays: 30 }))).toEqual(own(1));
   });
 
-  it("waits by rarity after a seed is collected", () => {
-    const at = (species: string, growthDays: number) =>
+  it("waits by rarity after seeds are collected", () => {
+    const after = (species: string, growthDays: number) =>
       seedStateOf(plant({ species, growthDays, harvestedAt: 60 }));
-    expect(at("fig", 66)).toEqual({ ready: null, daysLeft: 1 });
-    expect(at("fig", 67)).toEqual({ ready: "own" });
-    expect(at("rose", 73)).toEqual({ ready: null, daysLeft: 1 }); // uncommon: 14
-    expect(at("rose", 74)).toEqual({ ready: "own" });
-    expect(at("cedar", 87)).toEqual({ ready: null, daysLeft: 1 }); // rare: 28
-    expect(at("cedar", 88)).toEqual({ ready: "own" });
+    expect(after("fig", 66)).toEqual({ ready: null, daysLeft: 1 });
+    expect(after("fig", 67)).toEqual(own(2));
+    expect(after("rose", 73)).toEqual({ ready: null, daysLeft: 1 }); // uncommon: 14
+    expect(after("rose", 74)).toEqual(own(1));
+    expect(after("cedar", 87)).toEqual({ ready: null, daysLeft: 1 }); // rare: 28
+    expect(after("cedar", 88)).toEqual(own(2));
   });
 
-  it("does not pile seeds up while one is left uncollected", () => {
-    // Left alone from day 60 to day 100: still one seed, and the next wait starts at 100
-    const waiting = plant({ growthDays: 100 });
-    expect(seedStateOf(waiting)).toEqual({ ready: "own" });
-    const after = collectSeed(garden({ plants: [waiting] }), "p1", TODAY, first)!;
-    expect(after.pouch).toEqual(["fig"]);
-    expect(seedStateOf(after.plants[0])).toEqual({ ready: null, daysLeft: 7 });
+  it("keeps a seed that did not fit waiting, without piling up", () => {
+    expect(seedStateOf(plant({ growthDays: 61, harvestedAt: 60, seedWaiting: true }))).toEqual(own(1));
+    expect(seedStateOf(plant({ growthDays: 100, harvestedAt: 60, seedWaiting: true }))).toEqual(own(2));
   });
 
   it("waits longer after wilting has set the plant back", () => {
@@ -61,28 +62,39 @@ describe("seedStateOf", () => {
     });
   });
 
-  it("offers one random seed at Fruit-bearing, once", () => {
+  it("offers one random seed at full growth, once", () => {
     expect(seedStateOf(plant({ growthDays: 180, harvestedAt: 179 }))).toEqual({ ready: "gift" });
+    expect(seedStateOf(plant({ species: "rose", growthDays: 90, harvestedAt: 89 }))).toEqual({ ready: "gift" });
     expect(seedStateOf(plant({ growthDays: 180, harvestedAt: 179, giftSeedGiven: true }))).toEqual(
       { ready: null, daysLeft: 6 },
     );
   });
 
-  it("treats an unknown species as common", () => {
-    expect(seedStateOf(plant({ species: "triffid", growthDays: 67, harvestedAt: 60 }))).toEqual({
-      ready: "own",
-    });
+  it("treats an unknown species as a common tree", () => {
+    expect(seedStateOf(plant({ species: "triffid", growthDays: 67, harvestedAt: 60 }))).toEqual(own(2));
   });
 });
 
 describe("collectSeed", () => {
-  it("puts a seed of the plant's own species in the pouch", () => {
+  it("puts two seeds of a tree's own species in the pouch", () => {
     const after = collectSeed(garden({ pouch: ["rose"] }), "p1", TODAY, first)!;
-    expect(after.pouch).toEqual(["rose", "fig"]);
+    expect(after.pouch).toEqual(["rose", "fig", "fig"]);
     expect(after.plants[0].harvestedAt).toBe(60);
+    expect(after.plants[0].seedWaiting).toBeUndefined();
   });
 
-  it("gives a random species for the Fruit-bearing seed and marks it given", () => {
+  it("leaves one waiting on the tree when only one fits", () => {
+    const nearly = garden({ pouch: ["rose", "rose", "rose", "rose"] });
+    const after = collectSeed(nearly, "p1", TODAY, first)!;
+    expect(after.pouch).toHaveLength(5);
+    expect(after.plants[0].seedWaiting).toBe(true);
+    const later = collectSeed({ ...after, pouch: [] }, "p1", TODAY, first)!;
+    expect(later.pouch).toEqual(["fig"]);
+    expect(later.plants[0].seedWaiting).toBeUndefined();
+    expect(seedStateOf(later.plants[0])).toEqual({ ready: null, daysLeft: 7 });
+  });
+
+  it("gives a random species for the full-growth seed and marks it given", () => {
     const g = garden({ plants: [plant({ growthDays: 180, harvestedAt: 179 })] });
     const after = collectSeed(g, "p1", TODAY, () => 0.99)!;
     expect(after.pouch).toEqual(["aloe"]); // 0.99 lands in the rare tier
@@ -94,17 +106,19 @@ describe("collectSeed", () => {
     expect(collectSeed(garden(), "nope", TODAY, first)).toBeNull();
   });
 
-  it("gives nothing unless the garden is healthy", () => {
-    const thirsty = garden({ lastWateredOn: "2026-12-03" });
-    expect(collectBlockedBy(thirsty, TODAY)).toBe("unhealthy");
-    expect(collectSeed(thirsty, "p1", TODAY, first)).toBeNull();
+  it("gives nothing from a plant that is not healthy, whatever the others are", () => {
+    // 3 days without water: the flower is thirsty, the tree still healthy
+    const rose = plant({ id: "p2", species: "rose" });
+    const g = garden({ lastWateredOn: "2026-12-03", plants: [plant(), rose] });
+    expect(collectBlockedBy(g, rose, TODAY)).toBe("unhealthy");
+    expect(collectSeed(g, "p2", TODAY, first)).toBeNull();
+    expect(collectSeed(g, "p1", TODAY, first)).not.toBeNull();
   });
 
   it("gives nothing while the pouch is full", () => {
     const full = garden({ pouch: ["fig", "fig", "fig", "fig", "fig"] });
-    expect(collectBlockedBy(full, TODAY)).toBe("full");
+    expect(collectBlockedBy(full, full.plants[0], TODAY)).toBe("full");
     expect(collectSeed(full, "p1", TODAY, first)).toBeNull();
-    expect(collectBlockedBy(garden({ pouch: ["fig"] }), TODAY)).toBeNull();
   });
 
   it("leaves the other plants and the given garden alone", () => {
@@ -114,6 +128,19 @@ describe("collectSeed", () => {
     const after = collectSeed(g, "p1", TODAY, first)!;
     expect(after.plants[1]).toBe(other);
     expect(JSON.stringify(g)).toBe(before);
+  });
+});
+
+describe("removeDeadPlant", () => {
+  const dead = plant({ id: "p2", species: "rose", dead: true });
+
+  it("removes only a plant that has died", () => {
+    const g = garden({ plants: [plant(), dead], pouch: ["fig"] });
+    const after = removeDeadPlant(g, "p2", TODAY)!;
+    expect(after.plants.map((p) => p.id)).toEqual(["p1"]);
+    expect(after.pouch).toEqual(["fig"]);
+    expect(removeDeadPlant(g, "p1", TODAY)).toBeNull();
+    expect(removeDeadPlant(g, "nope", TODAY)).toBeNull();
   });
 });
 
@@ -137,6 +164,7 @@ describe("plantSeed", () => {
 
   it("refuses in a garden that has died until it is cleared", () => {
     const dead = garden({ lastWateredOn: "2026-11-01", pouch: ["rose"] });
+    // (21 days or more: even the tree has died)
     expect(plantSeed(dead, 0, TODAY, first)).toBeNull();
     const after = plantSeed(clearPlants(dead), 0, TODAY, first)!;
     expect(after.plants).toHaveLength(1);

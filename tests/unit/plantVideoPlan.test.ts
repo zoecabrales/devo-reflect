@@ -2,26 +2,34 @@ import { videoMomentAt, videoPlan } from "@/src/features/garden/plantVideoPlan";
 
 describe("videoPlan", () => {
   it("gives a full-grown plant four seconds of growing", () => {
-    const plan = videoPlan(200);
+    const plan = videoPlan("olive", 200);
     expect(plan.stage).toBe(7);
     expect(plan.todayAt - plan.growAt).toBeCloseTo(4);
     expect(plan.total).toBeCloseTo(9.4);
   });
 
   it("does not rush or drag a young plant", () => {
-    expect(videoPlan(4).perStage).toBe(1.2); // one stage: not stretched to 4 s
-    expect(videoPlan(200).perStage).toBeGreaterThanOrEqual(0.55);
+    expect(videoPlan("olive", 4).perStage).toBe(1.2); // one stage: not stretched to 4 s
+    expect(videoPlan("olive", 200).perStage).toBeGreaterThanOrEqual(0.55);
   });
 
   it("skips the growing for a seed", () => {
-    const plan = videoPlan(2);
+    const plan = videoPlan("olive", 2);
     expect(plan.stage).toBe(0);
     expect(plan.todayAt).toBe(plan.growAt);
   });
 });
 
+describe("videoPlan for a flower", () => {
+  it("uses the flower's own stages", () => {
+    expect(videoPlan("rose", 90).stage).toBe(7);
+    const plan = videoPlan("rose", 90);
+    expect(videoMomentAt(plan, plan.growAt + plan.perStage * 4 + 0.001).day).toBe(30);
+  });
+});
+
 describe("videoMomentAt", () => {
-  const plan = videoPlan(200);
+  const plan = videoPlan("olive", 200);
 
   it("starts on the seed at day 1", () => {
     expect(videoMomentAt(plan, 0)).toEqual({
@@ -77,8 +85,8 @@ describe("videoMomentAt", () => {
   });
 
   it("holds a seed still and counts its real days", () => {
-    const seed = videoPlan(2);
+    const seed = videoPlan("olive", 2);
     expect(videoMomentAt(seed, 0.5)).toMatchObject({ stage: 0, from: null, old: 0, pop: 1, day: 2 });
-    expect(videoMomentAt(videoPlan(0), 0.5).day).toBe(0);
+    expect(videoMomentAt(videoPlan("olive", 0), 0.5).day).toBe(0);
   });
 });

@@ -26,6 +26,18 @@ describe("parseGarden", () => {
     });
   });
 
+  it("falls back to the last watered day when plantedOn is not a real day", () => {
+    for (const plantedOn of ["tomorrow", "2026-1-1", "2026-02-30", "2026-13-01", "", 20260101, null]) {
+      const garden = parseGarden({ lastWateredOn: "2026-01-02", plants: [{ ...fig, plantedOn }] });
+      expect(garden?.plants[0].plantedOn).toBe("2026-01-02");
+    }
+  });
+
+  it("keeps a plantedOn that is a real day", () => {
+    const garden = parseGarden({ lastWateredOn: "2026-03-01", plants: [{ ...fig, plantedOn: "2024-02-29" }] });
+    expect(garden?.plants[0].plantedOn).toBe("2024-02-29");
+  });
+
   it("leaves out entries that are not plants", () => {
     const garden = parseGarden({
       lastWateredOn: "2026-01-02",
@@ -64,5 +76,20 @@ describe("parseGarden", () => {
       "lily",
       "palm",
     ]);
+  });
+});
+
+describe("parseGarden: died and waiting seeds", () => {
+  it("keeps real flags and drops anything else", () => {
+    const g = parseGarden({
+      lastWateredOn: "2026-12-01",
+      plants: [
+        { id: "a", species: "rose", dead: true, seedWaiting: true },
+        { id: "b", species: "fig", dead: "yes", seedWaiting: 0 },
+      ],
+    })!;
+    expect(g.plants[0]).toMatchObject({ dead: true, seedWaiting: true });
+    expect(g.plants[1]).not.toHaveProperty("dead");
+    expect(g.plants[1]).not.toHaveProperty("seedWaiting");
   });
 });

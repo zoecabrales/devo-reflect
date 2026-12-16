@@ -3,27 +3,35 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SPECIES } from "./gardenConstants";
-import { stageFor, stageNameFor, statusLine } from "./gardenRules";
+import { mostInNeed, plantHealth, stageFor, stageNameFor, statusLine } from "./gardenRules";
 import { PlantArt } from "./PlantArt";
 import { useGarden } from "./useGarden";
 
-/** Home: a small plant with its status; opens the Growth tab. */
+/**
+ * Home: a small plant (the first living one) with the status of the plant
+ * closest to dying; opens the Growth tab.
+ */
 export function GardenMini() {
   const { theme } = useAppTheme();
   const router = useRouter();
-  const { garden, health, today, loaded, gifts } = useGarden();
+  const { garden, today, loaded, gifts } = useGarden();
 
   if (!loaded) return null;
 
-  const plant = garden?.plants[0];
-  const stage = stageFor(plant?.growthDays ?? 0);
+  const needy = garden ? mostInNeed(garden, today) : null;
+  const plant =
+    garden?.plants.find((p) => plantHealth(p, garden.lastWateredOn, today) !== "dead") ??
+    garden?.plants[0];
+  const nameOf = (id: string) => SPECIES.find((s) => s.id === id)?.name ?? "Plant";
   const title = plant
-    ? `${SPECIES.find((s) => s.id === plant.species)?.name ?? "Plant"} · ${stageNameFor(plant.species, plant.growthDays)}`
+    ? `${nameOf(plant.species)} · ${stageNameFor(plant.species, plant.growthDays)}`
     : "Your seed is waiting";
   const more = garden && garden.plants.length > 1 ? ` · ${garden.plants.length} plants` : "";
+  const spoken = needy ?? plant;
+  const named = spoken && spoken !== plant ? `${nameOf(spoken.species)}: ` : "";
   const status =
-    plant && garden
-      ? `${statusLine(garden.lastWateredOn, today)}${more}`
+    spoken && garden
+      ? `${named}${statusLine(spoken, garden.lastWateredOn, today)}${more}`
       : "Read or journal today to plant it";
   // Seeds sent to you go first, so a narrow screen does not cut them off
   const waiting = gifts.incoming.length;
@@ -43,8 +51,8 @@ export function GardenMini() {
     >
       <PlantArt
         species={plant?.species ?? SPECIES[0].id}
-        stage={stage.index}
-        health={health ?? "healthy"}
+        stage={plant ? stageFor(plant.species, plant.growthDays) : 0}
+        health={plant && garden ? plantHealth(plant, garden.lastWateredOn, today) : "healthy"}
         size={56}
       />
       <View style={styles.body}>

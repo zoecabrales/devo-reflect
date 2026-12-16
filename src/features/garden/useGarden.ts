@@ -5,6 +5,7 @@ import {
   collectSeedFrom,
   loadGarden,
   plantSeedFromPouch,
+  removePlant,
   tradeSeedPouch,
 } from "@/src/services/garden";
 import {
@@ -19,17 +20,17 @@ import {
 import { dateKeyOf } from "@/src/utils/dateKey";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { healthFor, type Garden, type Health } from "./gardenRules";
+import type { Garden } from "./gardenRules";
 import { onWatered } from "./wateredEvents";
 
 /**
  * The signed-in user's garden for a screen: reloads when the screen gains
  * focus and whenever the garden is watered.
  *   garden  — null when nothing is planted
- *   health  — null when nothing is planted
  *   pouch   — the seeds waiting to be planted, as species ids
  *   loaded  — false until a load has succeeded
  *   replant — removes the plants of a dead garden (the pouch is kept)
+ *   remove  — removes one dead plant
  *   collect, plant, trade — the seed actions; each resolves to whether it
  *     changed anything and rejects when it could not be saved
  *   gifts   — seeds on their way to or from your Brethren (empty while
@@ -74,10 +75,6 @@ export function useGarden() {
   useEffect(() => onWatered(reload), [reload]);
 
   const planted = !!garden && garden.plants.length > 0;
-  const health: Health | null = planted
-    ? healthFor(garden.lastWateredOn, today)
-    : null;
-
   /** Runs a change and shows its result; a change that was refused reloads instead. */
   const apply = useCallback(
     async (change: Promise<Garden | null>) => {
@@ -90,6 +87,10 @@ export function useGarden() {
   );
 
   const replant = useCallback(() => apply(clearGarden(uid)), [apply, uid]);
+  const remove = useCallback(
+    (plantId: string) => apply(removePlant(uid, plantId)),
+    [apply, uid],
+  );
   const collect = useCallback(
     (plantId: string) => apply(collectSeedFrom(uid, plantId)),
     [apply, uid],
@@ -135,11 +136,11 @@ export function useGarden() {
 
   return {
     garden: planted ? garden : null,
-    health,
     pouch: garden?.pouch ?? [],
     today,
     loaded,
     replant,
+    remove,
     collect,
     plant,
     trade,

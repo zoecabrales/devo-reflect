@@ -3,56 +3,63 @@
 // Decisions: docs/superpowers/specs/2026-12-06-devo-plant-seeds-decisions.md
 import {
   GARDEN_SIZE,
-  GIFT_SEED_DAYS,
   HARVEST_EVERY_DAYS,
+  KIND_RULES,
   POUCH_SIZE,
-  SEEDS_FROM_DAYS,
   SPECIES,
 } from "./gardenConstants";
-import { type Garden, healthFor, pickSpecies, type Plant } from "./gardenRules";
-
-const MS_PER_DAY = 86_400_000;
-
-/** The "YYYY-MM-DD" key of the day before `day`. */
-function dayBefore(day: string): string {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d) - MS_PER_DAY).toISOString().slice(0, 10);
-}
+import {
+  dayBefore,
+  type Garden,
+  isGardenDead,
+  kindOf,
+  pickSpecies,
+  type Plant,
+  plantHealth,
+} from "./gardenRules";
 
 /** What a plant has to give, going by its growth alone. */
 export type SeedState =
-  /** Its one random seed, for reaching Fruit-bearing. */
+  /** Its one random seed, for reaching full growth. */
   | { ready: "gift" }
-  /** A seed of its own species. */
-  | { ready: "own" }
+  /** Seeds of its own species. */
+  | { ready: "own"; count: number }
   /** Nothing yet: `daysLeft` more growth days until its next seed. */
   | { ready: null; daysLeft: number };
 
 /**
- * Whether a plant has a seed to collect. Seeds do not pile up: after one is
+ * Whether a plant has seeds to collect. Seeds do not pile up: after they are
  * collected the wait for the next starts again from that day's growth.
  */
 export function seedStateOf(plant: Plant): SeedState {
-  if (plant.growthDays >= GIFT_SEED_DAYS && !plant.giftSeedGiven) return { ready: "gift" };
+  const rules = KIND_RULES[kindOf(plant.species)];
+  const fullGrowth = rules.stagesFrom[rules.stagesFrom.length - 1];
+  if (plant.growthDays >= fullGrowth && !plant.giftSeedGiven) return { ready: "gift" };
   const rarity = SPECIES.find((s) => s.id === plant.species)?.rarity ?? "common";
-  const every = HARVEST_EVERY_DAYS[rarity];
   // The first seed is ready as soon as the plant is big enough
-  const next = plant.harvestedAt === undefined ? SEEDS_FROM_DAYS : plant.harvestedAt + every;
-  const daysLeft = Math.max(SEEDS_FROM_DAYS, next) - plant.growthDays;
-  return daysLeft <= 0 ? { ready: "own" } : { ready: null, daysLeft };
+  const next =
+    plant.harvestedAt === undefined ? rules.seedsFrom : plant.harvestedAt + HARVEST_EVERY_DAYS[rarity];
+  const daysLeft = Math.max(rules.seedsFrom, next) - plant.growthDays;
+  if (daysLeft <= 0) return { ready: "own", count: rules.seedsEach };
+  return plant.seedWaiting ? { ready: "own", count: 1 } : { ready: null, daysLeft };
 }
 
-/** Why a ready seed cannot be collected right now, or null when it can. */
-export function collectBlockedBy(garden: Garden, today: string): "unhealthy" | "full" | null {
-  if (healthFor(garden.lastWateredOn, today) !== "healthy") return "unhealthy";
+/** Why a plant's ready seed cannot be collected right now, or null when it can. */
+export function collectBlockedBy(
+  garden: Garden,
+  plant: Plant,
+  today: string,
+): "unhealthy" | "full" | null {
+  if (plantHealth(plant, garden.lastWateredOn, today) !== "healthy") return "unhealthy";
   if ((garden.pouch?.length ?? 0) >= POUCH_SIZE) return "full";
   return null;
 }
 
 /**
- * The garden after collecting the seed plant `plantId` has ready, or null
- * when there is nothing to collect, the garden is not healthy or the pouch
- * is full. `random` picks the species of a Fruit-bearing gift seed.
+ * The garden after collecting what plant `plantId` has ready, or null when
+ * there is nothing to collect, the plant is not healthy or the pouch is
+ * full. A seed that does not fit stays waiting on the plant. `random` picks
+ * the species of a full-growth seed.
  */
 export function collectSeed(
   garden: Garden,
@@ -61,23 +68,40 @@ export function collectSeed(
   random: () => number,
 ): Garden | null {
   const plant = garden.plants.find((p) => p.id === plantId);
-  if (!plant || collectBlockedBy(garden, today)) return null;
+  if (!plant || collectBlockedBy(garden, plant, today)) return null;
   const state = seedStateOf(plant);
   if (!state.ready) return null;
-  const gift = state.ready === "gift";
-  const after: Plant = gift
-    ? { ...plant, giftSeedGiven: true }
-    : { ...plant, harvestedAt: plant.growthDays };
+  const pouch = garden.pouch ?? [];
+  let after: Plant;
+  let seeds: string[];
+  if (state.ready === "gift") {
+    after = { ...plant, giftSeedGiven: true };
+    seeds = [pickSpecies(random)];
+  } else {
+    seeds = Array<string>(Math.min(state.count, POUCH_SIZE - pouch.length)).fill(plant.species);
+    // A full harvest starts the next wait; taking only the waiting seed does not
+    const harvest = state.count === KIND_RULES[kindOf(plant.species)].seedsEach;
+    after = harvest ? { ...plant, harvestedAt: plant.growthDays } : { ...plant };
+    if (seeds.length < state.count) after.seedWaiting = true;
+    else delete after.seedWaiting;
+  }
   return {
     ...garden,
     plants: garden.plants.map((p) => (p === plant ? after : p)),
-    pouch: [...(garden.pouch ?? []), gift ? pickSpecies(random) : plant.species],
+    pouch: [...pouch, ...seeds],
   };
+}
+
+/** The garden without the dead plant `plantId`, or null when it is not one. */
+export function removeDeadPlant(garden: Garden, plantId: string, today: string): Garden | null {
+  const plant = garden.plants.find((p) => p.id === plantId);
+  if (!plant || plantHealth(plant, garden.lastWateredOn, today) !== "dead") return null;
+  return { ...garden, plants: garden.plants.filter((p) => p !== plant) };
 }
 
 /**
  * The garden after planting the pouch seed at `index` in an empty spot, or
- * null when there is no such seed, no empty spot, or the garden has died
+ * null when there is no such seed, no empty spot, or every plant has died
  * (it has to be cleared first). A missing garden is started. The seed
  * starts at day 0 and grows with the next watering.
  */
@@ -91,7 +115,7 @@ export function plantSeed(
   const species = pouch[index];
   if (!garden || species === undefined || garden.plants.length >= GARDEN_SIZE) return null;
   const empty = garden.plants.length === 0;
-  if (!empty && healthFor(garden.lastWateredOn, today) === "dead") return null;
+  if (isGardenDead(garden, today)) return null;
   const plant: Plant = {
     id: `${today}-${Math.floor(random() * 1e9).toString(36)}`,
     species,
@@ -114,7 +138,7 @@ export function tradePouch(garden: Garden, random: () => number): Garden | null 
   return { ...garden, pouch: [pickSpecies(random)] };
 }
 
-/** The garden with every plant removed (after it has died). The pouch is kept. */
+/** The garden with every plant removed (after they have all died). The pouch is kept. */
 export function clearPlants(garden: Garden): Garden {
   return { ...garden, plants: [] };
 }

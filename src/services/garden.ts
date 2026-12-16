@@ -6,6 +6,7 @@ import {
   clearPlants,
   collectSeed,
   plantSeed,
+  removeDeadPlant,
   tradePouch,
 } from "@/src/features/garden/gardenSeeds";
 import { dateKeyOf } from "@/src/utils/dateKey";
@@ -179,6 +180,12 @@ export async function plantSeedFromPouch(uid: string, index: number): Promise<Ga
 /** Trades a full pouch for one random seed. */
 export function tradeSeedPouch(uid: string): Promise<Garden | null> {
   return changeGarden(uid, (g) => (g ? tradePouch(g, Math.random) : null));
+}
+
+/** Removes one plant that has died; the others and the pouch are kept. */
+export function removePlant(uid: string, plantId: string): Promise<Garden | null> {
+  const today = dateKeyOf(Date.now());
+  return changeGarden(uid, (g) => (g ? removeDeadPlant(g, plantId, today) : null));
 }
 
 /**

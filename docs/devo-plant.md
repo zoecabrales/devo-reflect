@@ -41,18 +41,19 @@ actually saved.
 ## 3. Watch it grow
 
 Each day you water adds one day of growth to every plant in the garden. The
-stage follows from the days of growth:
+stage follows from the days of growth. Flowers grow about twice as fast as
+trees:
 
-| Days of growth | Trees | Flowers |
-|---|---|---|
-| 0 | Seed | Seed |
-| 3 | Sprout | Sprout |
-| 7 | Seedling | Seedling |
-| 14 | Young plant | Young plant |
-| 30 | Sapling | Budding |
-| 60 | Tree | Flowering |
-| 100 | Great tree | Full bloom |
-| 180 | Fruit-bearing | Flourishing |
+| Tree stage | at day | Flower stage | at day |
+|---|---|---|---|
+| Seed | 0 | Seed | 0 |
+| Sprout | 3 | Sprout | 2 |
+| Seedling | 7 | Seedling | 4 |
+| Young plant | 14 | Young plant | 7 |
+| Sapling | 30 | Budding | 15 |
+| Tree | 60 | Flowering | 30 |
+| Great tree | 100 | Full bloom | 50 |
+| Fruit-bearing | 180 | Flourishing | 90 |
 
 There are 30 kinds of plant:
 
@@ -69,32 +70,35 @@ a random seed is common about 70% of the time, uncommon 25% and rare 5%.
 
 ## 4. Don't let it dry out
 
-Days since you last watered:
+Flowers are quick but delicate; trees are slow but hardy. Days since you last
+watered:
 
-| Days | Your garden |
-|---|---|
-| 0 to 2 | Healthy |
-| 3 to 6 | Thirsty: it still grows when you water it |
-| 7 to 14 | Wilting: watering revives it, but it loses 5 days of growth |
-| 15 or more | Dead: it can't be watered any more |
+| Flowers | Trees | The plant |
+|---|---|---|
+| 0 to 1 | 0 to 3 | Healthy |
+| 2 to 4 | 4 to 9 | Thirsty: it still grows when you water it |
+| 5 to 10 | 10 to 20 | Wilting: watering revives it, but it loses 5 days of growth |
+| 11 or more | 21 or more | Dead: water can't bring it back |
 
-If your garden dies, tap **Plant a new seed** to clear it. The plants are
-removed, but **your seed pouch is kept**. The next watering plants a new random
-seed, or you can plant one from your pouch.
+A plant that has died stays in its spot until you tap **Remove**; your other
+plants carry on. If every plant has died, tap **Plant a new seed** to clear the
+garden. **Your seed pouch is kept** either way. A cleared garden gets a new
+random seed at the next watering, or you can plant one from your pouch.
 
 Pictures of each state: [thirsty](devo-plant/thirsty.jpg),
 [wilting](devo-plant/wilting.jpg), [dead](devo-plant/dead.jpg).
 
 ## 5. Collect seeds
 
-- **Seeds of its own kind:** from 60 days of growth (Tree or Flowering), a
-  healthy plant gives a seed of its own kind. After you collect one, the next
-  takes 7 more days of growth for a common plant, 14 for an uncommon one and 28
-  for a rare one. A dot on a plant means it has a seed ready.
-- **A surprise seed:** when a plant reaches 180 days of growth (Fruit-bearing or
-  Flourishing), it gives one random seed, once.
+- **Seeds of its own kind:** a healthy flower gives **one seed** from 30 days of
+  growth (Flowering). A healthy tree gives **two** from 60 days (Tree). After you
+  collect, the next takes 7 more days of growth for a common plant, 14 for an
+  uncommon one and 28 for a rare one. A dot on a plant means it has a seed ready.
+- **A surprise seed:** when a plant is fully grown (90 days for a flower, 180 for
+  a tree), it gives one random seed, once.
 
-You can only collect a seed while the garden is healthy and your pouch has room.
+You can only collect from a healthy plant, and only while your pouch has room.
+If a tree has two seeds and there is room for one, the other waits on the tree.
 
 ## 6. Your seed pouch and garden spots
 

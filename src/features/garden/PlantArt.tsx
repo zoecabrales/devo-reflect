@@ -6,7 +6,7 @@ import type { Health } from "./gardenRules";
 import { hasPlantArt, loadPlantArt, plantArt, type PlantArtData } from "./plantArtData";
 import { TracedPlant } from "./TracedPlant";
 
-// Draws one plant from its species, stage (0-7, see STAGES) and health, in
+// Draws one plant from its species, stage (0-7, see STAGE_NAMES) and health, in
 // a 200 × 200 box with the soil at the bottom.
 //   stage 0     a seed on the soil
 //   stages 1-3  a young plant, shaped by the species' `sprout`
