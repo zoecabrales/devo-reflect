@@ -17,7 +17,7 @@ jest.mock("../../assets/plants/wheat.json", () => {
 describe("plant art loading", () => {
   it("knows which species have art before any is loaded", () => {
     expect(hasPlantArt("fig")).toBe(true);
-    expect(hasPlantArt("tamarisk")).toBe(false);
+    expect(hasPlantArt("baobab")).toBe(false);
     expect(hasPlantArt("toString")).toBe(false);
     expect(plantArt("fig")).toBeUndefined();
     expect(plantHeight("fig", 7)).toBe(0);
@@ -45,7 +45,7 @@ describe("plant art loading", () => {
   });
 
   it("gives nothing for a species with no art", async () => {
-    expect(await loadPlantArt("tamarisk")).toBeUndefined();
+    expect(await loadPlantArt("baobab")).toBeUndefined();
   });
 
   it("refuses to draw a share when the artwork cannot be fetched", async () => {
@@ -53,6 +53,6 @@ describe("plant art loading", () => {
     await expect(requirePlantArt("wheat")).rejects.toThrow(PlantArtUnavailable);
     await expect(requirePlantArt("fig")).resolves.toBeUndefined();
     // A species with no artwork at all is not a failed download
-    await expect(requirePlantArt("tamarisk")).resolves.toBeUndefined();
+    await expect(requirePlantArt("baobab")).resolves.toBeUndefined();
   });
 });

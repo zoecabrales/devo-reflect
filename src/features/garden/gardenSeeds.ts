@@ -18,6 +18,12 @@ import {
   plantHealth,
 } from "./gardenRules";
 
+/** Seeds a species gives each time. Ultra rare ones give one, even trees. */
+function seedsEachOf(speciesId: string): number {
+  const ultra = SPECIES.find((s) => s.id === speciesId)?.rarity === "ultra";
+  return ultra ? 1 : KIND_RULES[kindOf(speciesId)].seedsEach;
+}
+
 /** What a plant has to give, going by its growth alone. */
 export type SeedState =
   /** Its one random seed, for reaching full growth. */
@@ -40,7 +46,7 @@ export function seedStateOf(plant: Plant): SeedState {
   const next =
     plant.harvestedAt === undefined ? rules.seedsFrom : plant.harvestedAt + HARVEST_EVERY_DAYS[rarity];
   const daysLeft = Math.max(rules.seedsFrom, next) - plant.growthDays;
-  if (daysLeft <= 0) return { ready: "own", count: rules.seedsEach };
+  if (daysLeft <= 0) return { ready: "own", count: seedsEachOf(plant.species) };
   return plant.seedWaiting ? { ready: "own", count: 1 } : { ready: null, daysLeft };
 }
 
@@ -80,7 +86,7 @@ export function collectSeed(
   } else {
     seeds = Array<string>(Math.min(state.count, POUCH_SIZE - pouch.length)).fill(plant.species);
     // A full harvest starts the next wait; taking only the waiting seed does not
-    const harvest = state.count === KIND_RULES[kindOf(plant.species)].seedsEach;
+    const harvest = state.count === seedsEachOf(plant.species);
     after = harvest ? { ...plant, harvestedAt: plant.growthDays } : { ...plant };
     if (seeds.length < state.count) after.seedWaiting = true;
     else delete after.seedWaiting;

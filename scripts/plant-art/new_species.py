@@ -1,6 +1,6 @@
-"""Draws the eighteen species added after the first twelve, one after another.
+"""Draws the species added after the first twelve, one after another.
 
-usage: new_species.py [species id ...]   (all eighteen when none are given)
+usage: new_species.py [species id ...]   (all of them when none are given)
 
 Each runs plant.py with the description below. A species that already has all
 its drawings is skipped, so an interrupted run can be started again. Redraw
@@ -121,6 +121,12 @@ SPECIES = {
         "A tall bushy shrub of many slender arching branches with small oval pointed olive-green leaves.",
         "large airy sprays of tiny cream and pale pink flowers",
         "the bare slender branches",
+    ),
+    "tamarisk": (
+        "tamarisk tree (Tamarix)",
+        "A graceful small tree with a short twisted dark trunk, several arching limbs and a wide soft cloud of very fine feathery grey-green drooping foliage.",
+        "countless long feathery plumes of bright rose-pink blossom covering the whole crown like pink clouds",
+        "the bare twisted trunk and arching branches",
     ),
 }
 

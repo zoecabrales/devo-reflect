@@ -20,7 +20,7 @@ import { SeedChoice, SeedGiftList } from "./GiftViews";
 import { useGarden } from "./useGarden";
 
 const speciesOf = (id: string | undefined) => SPECIES.find((s) => s.id === id);
-const RARITY_LABEL = { common: "Common", uncommon: "Uncommon", rare: "Rare" } as const;
+const RARITY_LABEL = { common: "Common", uncommon: "Uncommon", rare: "Rare", ultra: "Ultra rare" } as const;
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
 /**
@@ -262,7 +262,7 @@ export function GardenCard() {
             </Text>
             {pouch.length === 0 ? (
               <Text style={[styles.detail, { color: theme.textSecondary }]}>
-                Healthy plants give seeds: flowers from 30 days of growth, trees from 60, two at a time.
+                Healthy plants give seeds: flowers from 30 days of growth, trees from 60, usually two at a time.
               </Text>
             ) : (
               <>

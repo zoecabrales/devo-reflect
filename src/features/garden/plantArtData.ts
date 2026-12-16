@@ -57,6 +57,7 @@ const ART_LOADERS: Record<string, ArtLoader> = {
   spikenard: () => import("../../../assets/plants/spikenard.json"),
   sunflower: () => import("../../../assets/plants/sunflower.json"),
   "sycamore-fig": () => import("../../../assets/plants/sycamore-fig.json"),
+  tamarisk: () => import("../../../assets/plants/tamarisk.json"),
   wheat: () => import("../../../assets/plants/wheat.json"),
   willow: () => import("../../../assets/plants/willow.json"),
 };

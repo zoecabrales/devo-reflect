@@ -84,6 +84,52 @@ def mound_top(earth):
     return y
 
 
+def solid_mound(soil):
+    """The mound as one solid shape: from its left edge to its right edge on every row. The trace
+    leaves holes and notches where it drew the mound's shading or the foot of the trunk."""
+    polys = [pts for p in soil for pts in p["subs"]]
+    top = min(y for s in polys for _, y in s)
+    bottom = max(y for s in polys for _, y in s)
+    left, right = [], []
+    for y in range(top, bottom + 1):
+        at = min(max(y, top + 0.5), bottom - 0.5)
+        xs = []
+        for pts in polys:
+            for i, (x1, y1) in enumerate(pts):
+                x0, y0 = pts[i - 1]
+                if (y0 <= at < y1) or (y1 <= at < y0):
+                    xs.append(x0 + (x1 - x0) * (at - y0) / (y1 - y0))
+        if xs:
+            left.append((round(min(xs)), y))
+            right.append((round(max(xs)), y))
+    outline = left + right[::-1]
+    # drop the points in the middle of a straight run
+    kept = [
+        b for a, b, c in zip(outline[-1:] + outline[:-1], outline, outline[1:] + outline[:1])
+        if (b[0] - a[0]) * (c[1] - b[1]) != (b[1] - a[1]) * (c[0] - b[0])
+    ]
+    return [{"fill": soil[0]["fill"], "subs": [kept]}]
+
+
+def buried(pts, fill, line):
+    """True for a dark earthy scrap lying wholly below the soil line: a piece of the mound's
+    shading, which would sit on the mound as a patch and move with the plant."""
+    h, s, v = hsv(fill)
+    return min(y for _, y in pts) >= line - 2 and v < 0.45 and (h <= 80 or h >= 330 or s < 0.2)
+
+
+def settle(soil, plant, line):
+    """(soil, plant) with the buried scraps given back to the mound, and the mound made solid."""
+    kept, scraps = [], []
+    for p in plant:
+        stays = [s for s in p["subs"] if not buried(s, p["fill"], line)]
+        scraps += [s for s in p["subs"] if buried(s, p["fill"], line)]
+        if stays:
+            kept.append({"fill": p["fill"], "subs": stays})
+    earth = soil + ([{"fill": soil[0]["fill"], "subs": scraps}] if scraps else [])
+    return solid_mound(earth), kept
+
+
 def split_soil(paths):
     """(soil, plant, soil line). The soil gets the one soil colour. A trunk drawn in one piece with
     the mound is cut off it at the soil line; specks lying on the mound are dropped."""
@@ -164,6 +210,7 @@ def build_bare(svg, base, living_height, living_scale):
     soil, plant, line = split_soil(parse(svg))
     if not soil or not plant:
         return None
+    soil, plant = settle(soil, plant, line)
     bx, by, height = foot(plant, soil, line)
     plant = shift(clip(plant, by), base[0] - bx, base[1] - by)
     scale = round(living_scale * living_height / height, 3)
@@ -174,6 +221,10 @@ def build_stage(svg, stage, bare_svg=None):
     soil, plant, line = split_soil(parse(svg))
     if not soil:
         raise SystemExit(f"stage {stage}: no soil mound found")
+    if stage > 0:
+        soil, plant = settle(soil, plant, line)
+    else:  # the seed lies on the mound
+        soil = solid_mound(soil)
     px, py, height = foot(plant, soil, line)
     scale = 1.0
     if stage == 0:
@@ -216,4 +267,5 @@ def main():
     print(f, f.stat().st_size // 1024, "KB")
 
 
-main()
+if __name__ == "__main__":
+    main()

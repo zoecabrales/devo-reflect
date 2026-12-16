@@ -50,6 +50,13 @@ describe("seedStateOf", () => {
     expect(after("cedar", 88)).toEqual(own(2));
   });
 
+  it("gives only one ultra rare seed, even from a tree, and 56 days apart", () => {
+    const tree = (over: object) => seedStateOf(plant({ species: "tamarisk", ...over }));
+    expect(tree({ growthDays: 60 })).toEqual(own(1));
+    expect(tree({ growthDays: 115, harvestedAt: 60 })).toEqual({ ready: null, daysLeft: 1 });
+    expect(tree({ growthDays: 116, harvestedAt: 60 })).toEqual(own(1));
+  });
+
   it("keeps a seed that did not fit waiting, without piling up", () => {
     expect(seedStateOf(plant({ growthDays: 61, harvestedAt: 60, seedWaiting: true }))).toEqual(own(1));
     expect(seedStateOf(plant({ growthDays: 100, harvestedAt: 60, seedWaiting: true }))).toEqual(own(2));
