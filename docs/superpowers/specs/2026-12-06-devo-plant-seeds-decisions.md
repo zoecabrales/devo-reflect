@@ -34,9 +34,13 @@ barley, fig and sycamore fig).
 
 | Tier | Species (new ones marked *) |
 |---|---|
-| Common (14) | wheat, barley*, mustard, fig, olive, grapevine*, palm, flax*, mint*, hyssop, willow*, oak*, sunflower, lily |
-| Uncommon (10) | pomegranate, almond, rose, apple*, cypress*, myrtle*, acacia*, sycamore fig*, rose of Sharon*, saffron crocus* |
-| Rare (6) | cedar, frankincense*, myrrh*, spikenard*, aloe*, henna* |
+| Common (14) | wheat, barley*, mustard, fig, olive, myrrh*, palm, flax*, mint*, hyssop, henna*, oak*, sunflower, lily |
+| Uncommon (10) | pomegranate, almond, rose, apple*, cypress*, myrtle*, spikenard*, sycamore fig*, rose of Sharon*, frankincense* |
+| Rare (6) | cedar, willow*, grapevine*, saffron crocus*, acacia*, aloe* |
+
+The rare tier holds the most striking drawings (changed before release: willow,
+grapevine, saffron crocus and acacia moved in; frankincense, myrrh, henna and
+spikenard moved out).
 
 Every random draw (the starting seed, the pouch trade, the Fruit-bearing reward)
 is weighted by rarity, roughly 70% common, 25% uncommon, 5% rare. The percentages
