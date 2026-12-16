@@ -262,7 +262,7 @@ export function GardenCard() {
             </Text>
             {pouch.length === 0 ? (
               <Text style={[styles.detail, { color: theme.textSecondary }]}>
-                Healthy plants give seeds: flowers from 30 days of growth, trees from 60, usually two at a time.
+                Healthy plants give seeds: flowers from 30 days of growth, shrubs from 45, trees from 60, usually two at a time.
               </Text>
             ) : (
               <>
