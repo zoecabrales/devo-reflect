@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+/* global __dirname */
 // Test helper for the devo plant. It edits the garden saved in the LOCAL
 // Firestore emulator so you can see what days passing does, without waiting.
 // It refuses to run unless FIRESTORE_EMULATOR_HOST is set, so it can never
@@ -20,6 +21,8 @@
 // The test account is the one signed up in the emulator; pass --uid <uid> if
 // there is more than one.
 
+const fs = require("fs");
+const path = require("path");
 const admin = require("firebase-admin");
 
 const host = process.env.FIRESTORE_EMULATOR_HOST;
@@ -42,9 +45,16 @@ function shift(day, days) {
   return t.toISOString().slice(0, 10);
 }
 
-async function findUid(args) {
-  const i = args.indexOf("--uid");
-  if (i >= 0) return args[i + 1];
+/** Every species id the app knows, read from its constants file. */
+function knownSpecies() {
+  const file = path.join(__dirname, "..", "src", "features", "garden", "gardenConstants.ts");
+  const ids = [...fs.readFileSync(file, "utf8").matchAll(/\{ id: "([a-z-]+)", name:/g)].map((m) => m[1]);
+  if (ids.length === 0) throw new Error("Could not read the species list from gardenConstants.ts");
+  return ids;
+}
+
+async function findUid(uidFlag) {
+  if (uidFlag) return uidFlag;
   const users = await db.collection("users").get();
   if (users.size !== 1) {
     throw new Error(`Found ${users.size} users in the emulator; pass --uid <uid>`);
@@ -61,9 +71,17 @@ function summary(garden) {
 }
 
 async function main() {
+  // --uid <uid> can go anywhere; take it out before reading the command
   const args = process.argv.slice(2);
+  let uidFlag;
+  const i = args.indexOf("--uid");
+  if (i >= 0) {
+    uidFlag = args[i + 1];
+    if (!uidFlag) throw new Error("--uid needs a value");
+    args.splice(i, 2);
+  }
   const [cmd, a, b] = args;
-  const uid = await findUid(args);
+  const uid = await findUid(uidFlag);
   const ref = db.doc(`users/${uid}/garden/main`);
   const snap = await ref.get();
 
@@ -100,6 +118,8 @@ async function main() {
   } else if (cmd === "species") {
     const idx = (b ? Number(b) : 1) - 1;
     if (!a || !garden.plants[idx]) throw new Error("usage: species <id> [plant number]");
+    const species = knownSpecies();
+    if (!species.includes(a)) throw new Error(`"${a}" is not a species. Use one of: ${species.join(", ")}`);
     garden.plants[idx] = { ...garden.plants[idx], species: a };
   } else {
     throw new Error(`Unknown command "${cmd}". Use show, skip, grow, species or reset.`);
