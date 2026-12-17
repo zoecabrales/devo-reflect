@@ -1,0 +1,101 @@
+// The garden's actions as the server runs them. No Firebase, no React.
+// The server (api/garden.ts) owns each garden: the device asks for an action
+// and the server works out the result with its own clock and its own dice, so
+// a device can't pick a seed's species, add growth or backdate a watering.
+import { daysBetween, isGardenDead, type Garden, waterAll } from "./gardenRules";
+import {
+  clearPlants,
+  collectSeed,
+  plantSeed,
+  removeDeadPlant,
+  tradePouch,
+} from "./gardenSeeds";
+
+export type GardenAction =
+  | { action: "water"; dates?: string[] }
+  | { action: "plant"; index: number }
+  | { action: "collect"; plantId: string }
+  | { action: "trade" }
+  | { action: "remove"; plantId: string }
+  | { action: "clear" };
+
+/**
+ * How many days back a watering done offline may be sent. The device can't
+ * prove it did the devotion, so the most this allows is a short grace.
+ */
+export const OFFLINE_GRACE_DAYS = 3;
+const MAX_DATES = 7;
+
+const MS_PER_DAY = 86_400_000;
+/** The garden's day changes at midnight in the Philippines (UTC+8), like the board's. */
+const OFFSET_MS = 8 * 3_600_000;
+
+/** The server's "YYYY-MM-DD" for a moment. */
+export function serverToday(ms: number): string {
+  return new Date(Math.floor((ms + OFFSET_MS) / MS_PER_DAY) * MS_PER_DAY).toISOString().slice(0, 10);
+}
+
+/** A request body as an action, or null when it is not one. */
+export function parseAction(body: unknown): GardenAction | null {
+  if (!body || typeof body !== "object") return null;
+  const b = body as Record<string, unknown>;
+  switch (b.action) {
+    case "water": {
+      if (b.dates === undefined) return { action: "water" };
+      const ok =
+        Array.isArray(b.dates) &&
+        b.dates.length <= MAX_DATES &&
+        b.dates.every((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d));
+      return ok ? { action: "water", dates: b.dates as string[] } : null;
+    }
+    case "trade":
+    case "clear":
+      return { action: b.action };
+    case "plant":
+      return typeof b.index === "number" && Number.isInteger(b.index) && b.index >= 0
+        ? { action: "plant", index: b.index }
+        : null;
+    case "collect":
+    case "remove":
+      return typeof b.plantId === "string" && b.plantId && b.plantId.length <= 100
+        ? { action: b.action, plantId: b.plantId }
+        : null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * The garden after an action, or null when it changes nothing (already
+ * watered today, no such seed, and so on). Only watering can start a garden.
+ */
+export function applyAction(
+  garden: Garden | null,
+  request: GardenAction,
+  today: string,
+  random: () => number,
+): Garden | null {
+  switch (request.action) {
+    case "water": {
+      // Days kept offline count only within the grace window, never in the
+      // future; today always counts
+      const kept = (request.dates ?? []).filter((d) => {
+        const ago = daysBetween(d, today);
+        return ago >= 0 && ago <= OFFLINE_GRACE_DAYS && !Number.isNaN(ago);
+      });
+      const result = waterAll(garden, [...kept, today], random);
+      return result.watered.length > 0 ? result.garden : null;
+    }
+    case "plant":
+      return plantSeed(garden, request.index, today, random);
+    case "collect":
+      return garden ? collectSeed(garden, request.plantId, today, random) : null;
+    case "trade":
+      return garden ? tradePouch(garden, random) : null;
+    case "remove":
+      return garden ? removeDeadPlant(garden, request.plantId, today) : null;
+    case "clear":
+      // Only a garden where every plant has died can be cleared
+      return garden && isGardenDead(garden, today) ? clearPlants(garden) : null;
+  }
+}

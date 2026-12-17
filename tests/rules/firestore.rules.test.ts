@@ -95,6 +95,29 @@ describe("users/{uid}/…", () => {
   });
 });
 
+// ── Garden (kept by the server) ──────────────────────────────────────────────
+
+describe("gardens/{uid}", () => {
+  const path = "gardens/alice";
+  const saved = { lastWateredOn: "2026-01-01", plants: [], pouch: [] };
+
+  it("is readable by its owner only", async () => {
+    await seed(path, saved);
+    await assertSucceeds(getDoc(doc(as(ALICE), path)));
+    await assertFails(getDoc(doc(as(BOB), path)));
+    await assertFails(getDoc(doc(signedOut(), path)));
+  });
+
+  it("can't be written from the app, by anyone", async () => {
+    const db = as(ALICE);
+    await assertFails(setDoc(doc(db, path), saved));
+    await seed(path, saved);
+    await assertFails(updateDoc(doc(db, path), { pouch: ["tamarisk"] }));
+    await assertFails(deleteDoc(doc(db, path)));
+    await assertFails(setDoc(doc(as(BOB), path), saved));
+  });
+});
+
 // ── Brethren: requests ───────────────────────────────────────────────────────
 
 describe("connectionRequests", () => {
