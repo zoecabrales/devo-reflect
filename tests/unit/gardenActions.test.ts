@@ -51,6 +51,17 @@ describe("applyAction", () => {
     expect(next?.plants[0].growthDays).toBe(6);
   });
 
+  it("refuses days that are not real calendar days", () => {
+    for (const d of ["2026-11-47", "2027-00-17", "2026-02-30", "2026-13-01", "2026-00-10"]) {
+      expect(parseAction({ action: "water", dates: [d] })).toBeNull();
+    }
+    // Even if one got past parsing, it adds nothing
+    const g = garden({ lastWateredOn: day(5) });
+    const plain = applyAction(g, { action: "water" }, day(7), fixed);
+    const odd = applyAction(g, { action: "water", dates: ["2026-03-47", "2027-00-17"] }, day(7), fixed);
+    expect(odd).toEqual(plain);
+  });
+
   it("refuses too many or malformed offline dates", () => {
     expect(parseAction({ action: "water", dates: ["tomorrow"] })).toBeNull();
     expect(parseAction({ action: "water", dates: Array(8).fill("2026-03-01") })).toBeNull();
