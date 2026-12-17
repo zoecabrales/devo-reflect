@@ -76,6 +76,8 @@ describe("names and saved entries", () => {
       name: "A",
       recent: [1],
       lastDay: 1,
+      plants: [],
+      wateredDay: 0,
     });
     expect(parseEntry("u", undefined)).toBeNull();
     expect(parseEntry("u", { name: 1, recent: [] })).toBeNull();

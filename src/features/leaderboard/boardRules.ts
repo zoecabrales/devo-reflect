@@ -2,6 +2,7 @@
 // The same limits are enforced by firestore.rules; change both together.
 // Spec: docs/superpowers/specs/2026-12-11-devo-plant-leaderboard-design.md
 
+import { KIND_RULES, SPECIES, type Rarity } from "@/src/features/garden/gardenConstants";
 import { sha256Hex } from "@/src/utils/sha256";
 
 /** The days the board counts over. */
@@ -25,10 +26,21 @@ export function dayNumber(ms: number): number {
   return Math.floor((ms + BOARD_OFFSET_MS) / MS_PER_DAY);
 }
 
+/** A plant on the board: copied from the garden by the server, never by the app. */
+export interface BoardPlant {
+  species: string;
+  growthDays: number;
+  dead: boolean;
+}
+
 export interface BoardEntry {
   /** boardId of the owner. */
   id: string;
   name: string;
+  /** The garden's plants when it last changed. Missing before the server first copied them. */
+  plants: BoardPlant[];
+  /** The day number the garden was last watered; the plants' health is worked out from it. */
+  wateredDay: number;
   /** Day numbers counted, oldest first, at most BOARD_DAYS. */
   recent: number[];
   lastDay: number;
@@ -38,9 +50,17 @@ export interface BoardEntry {
 export function parseEntry(id: string, data: Record<string, unknown> | undefined): BoardEntry | null {
   if (!data || typeof data.name !== "string" || !Array.isArray(data.recent)) return null;
   const recent = data.recent.filter((d): d is number => Number.isInteger(d));
+  const plants = (Array.isArray(data.plants) ? data.plants : []).flatMap((p): BoardPlant[] => {
+    if (!p || typeof p !== "object") return [];
+    const { species, growthDays, dead } = p as Record<string, unknown>;
+    if (typeof species !== "string" || typeof growthDays !== "number" || growthDays < 0) return [];
+    return [{ species, growthDays, dead: dead === true }];
+  });
   return {
     id,
     name: data.name,
+    plants: plants.slice(0, 5),
+    wateredDay: typeof data.wateredDay === "number" ? data.wateredDay : 0,
     recent,
     lastDay: typeof data.lastDay === "number" ? data.lastDay : 0,
   };
@@ -92,4 +112,86 @@ export function boardName(raw: string): string | null {
     .replace(/[\uD800-\uDBFF]$/, "")
     .trim();
   return name || null;
+}
+
+// ── The plant boards ─────────────────────────────────────────────────────────
+// Three boards over the plants the server copied onto each entry.
+
+export type PlantBoard = "oldest" | "most" | "rarest";
+
+export const BOARD_TITLES: Record<PlantBoard, string> = {
+  oldest: "Oldest plants",
+  most: "Most plants",
+  rarest: "Rarest plants",
+};
+
+const RARITY_ORDER: Rarity[] = ["common", "uncommon", "rare", "ultra"];
+const rarityOf = (species: string) =>
+  RARITY_ORDER.indexOf(SPECIES.find((s) => s.id === species)?.rarity ?? "common");
+
+/** The plants still alive on `today`: not marked dead, and not dry for too long. */
+export function livingPlants(entry: BoardEntry, today: number): BoardPlant[] {
+  const dry = Math.max(0, today - entry.wateredDay);
+  return entry.plants.filter((p) => {
+    if (p.dead) return false;
+    const kind = SPECIES.find((s) => s.id === p.species)?.kind ?? "tree";
+    return dry < KIND_RULES[kind].deadAfter;
+  });
+}
+
+export interface PlantRanked {
+  id: string;
+  name: string;
+  rank: number;
+  /** The plant shown on the row. */
+  plant: BoardPlant;
+  /** How many plants are alive. */
+  count: number;
+}
+
+/** Orders two rows of the same board: negative when `a` ranks higher. */
+const byBoard = (board: PlantBoard) => (a: PlantRanked & { total: number }, b: PlantRanked & { total: number }) => {
+  if (board === "most") return b.count - a.count || b.total - a.total;
+  if (board === "rarest") {
+    return rarityOf(b.plant.species) - rarityOf(a.plant.species) || b.plant.growthDays - a.plant.growthDays;
+  }
+  return b.plant.growthDays - a.plant.growthDays;
+};
+
+/**
+ * One of the three boards. People with no living plant are left out.
+ * - oldest: the most growth days in one living plant
+ * - most: the most living plants, then the most growth days in all of them
+ * - rarest: the rarest living plant, then the oldest of that rarity
+ * People tied on everything share a rank.
+ */
+export function rankPlants(entries: BoardEntry[], board: PlantBoard, today: number): PlantRanked[] {
+  const rows = entries.flatMap((e) => {
+    const living = livingPlants(e, today);
+    if (living.length === 0) return [];
+    // The plant shown: the best one for this board
+    const shown = [...living].sort((a, b) =>
+      board === "rarest"
+        ? rarityOf(b.species) - rarityOf(a.species) || b.growthDays - a.growthDays
+        : b.growthDays - a.growthDays,
+    )[0];
+    return [
+      {
+        id: e.id,
+        name: e.name,
+        rank: 0,
+        plant: shown,
+        count: living.length,
+        total: living.reduce((sum, p) => sum + p.growthDays, 0),
+      },
+    ];
+  });
+  const compare = byBoard(board);
+  rows.sort((a, b) => compare(a, b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  let rank = 0;
+  return rows.map((r, i) => {
+    if (i === 0 || compare(rows[i - 1], r) !== 0) rank = i + 1;
+    const { total: _total, ...row } = r;
+    return { ...row, rank };
+  });
 }
