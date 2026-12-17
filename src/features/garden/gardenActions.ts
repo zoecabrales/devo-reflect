@@ -2,6 +2,7 @@
 // The server (api/garden.ts) owns each garden: the device asks for an action
 // and the server works out the result with its own clock and its own dice, so
 // a device can't pick a seed's species, add growth or backdate a watering.
+import { isDayKey } from "./gardenParse";
 import { daysBetween, isGardenDead, type Garden, waterAll } from "./gardenRules";
 import {
   clearPlants,
@@ -52,7 +53,7 @@ export function parseAction(body: unknown): GardenAction | GiftAction | null {
       const ok =
         Array.isArray(b.dates) &&
         b.dates.length <= MAX_DATES &&
-        b.dates.every((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d));
+        b.dates.every((d) => isDayKey(d));
       if (!ok) return null;
       return today === false
         ? { action: "water", dates: b.dates as string[], today }
@@ -109,6 +110,7 @@ export function applyAction(
       // Days kept offline count only within the grace window, never in the
       // future; today always counts
       const kept = (request.dates ?? []).filter((d) => {
+        if (!isDayKey(d)) return false;
         const ago = daysBetween(d, today);
         return ago >= 0 && ago <= OFFLINE_GRACE_DAYS && !Number.isNaN(ago);
       });

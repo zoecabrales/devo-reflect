@@ -6,7 +6,7 @@ const isCount = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v) && v >= 0;
 
 /** Whether `v` is a real day, written "YYYY-MM-DD". */
-function isDayKey(v: unknown): v is string {
+export function isDayKey(v: unknown): v is string {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
   const [y, m, d] = v.split("-").map(Number);
   const date = new Date(Date.UTC(y, m - 1, d));
