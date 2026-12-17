@@ -72,5 +72,7 @@ export async function deleteUserData(uid: string): Promise<void> {
       await batch.commit();
     }
   }
+  // The garden kept by the server (api/garden.ts); its owner may delete it
+  await deleteDoc(doc(db, "gardens", uid));
   await deleteDoc(doc(db, "users", uid));
 }

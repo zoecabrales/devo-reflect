@@ -11,8 +11,13 @@ import {
   tradePouch,
 } from "./gardenSeeds";
 
+/** Seed gifts also go through the server, so a gift's species can't be chosen. */
+export type GiftAction =
+  | { action: "giftSend"; index: number; toUid: string; fromName: string }
+  | { action: "giftAccept" | "giftTakeBack" | "giftDecline"; giftId: string };
+
 export type GardenAction =
-  | { action: "water"; dates?: string[] }
+  | { action: "water"; dates?: string[]; today?: boolean }
   | { action: "plant"; index: number }
   | { action: "collect"; plantId: string }
   | { action: "trade" }
@@ -36,17 +41,22 @@ export function serverToday(ms: number): string {
 }
 
 /** A request body as an action, or null when it is not one. */
-export function parseAction(body: unknown): GardenAction | null {
+export function parseAction(body: unknown): GardenAction | GiftAction | null {
   if (!body || typeof body !== "object") return null;
   const b = body as Record<string, unknown>;
   switch (b.action) {
     case "water": {
-      if (b.dates === undefined) return { action: "water" };
+      // today: false sends days kept offline without counting today
+      const today = b.today === false ? false : undefined;
+      if (b.dates === undefined) return today === false ? { action: "water", today } : { action: "water" };
       const ok =
         Array.isArray(b.dates) &&
         b.dates.length <= MAX_DATES &&
         b.dates.every((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d));
-      return ok ? { action: "water", dates: b.dates as string[] } : null;
+      if (!ok) return null;
+      return today === false
+        ? { action: "water", dates: b.dates as string[], today }
+        : { action: "water", dates: b.dates as string[] };
     }
     case "trade":
     case "clear":
@@ -60,10 +70,29 @@ export function parseAction(body: unknown): GardenAction | null {
       return typeof b.plantId === "string" && b.plantId && b.plantId.length <= 100
         ? { action: b.action, plantId: b.plantId }
         : null;
+    case "giftSend":
+      return typeof b.index === "number" &&
+        Number.isInteger(b.index) &&
+        b.index >= 0 &&
+        typeof b.toUid === "string" &&
+        b.toUid &&
+        b.toUid.length <= 128 &&
+        typeof b.fromName === "string"
+        ? { action: "giftSend", index: b.index, toUid: b.toUid, fromName: b.fromName.slice(0, 100) }
+        : null;
+    case "giftAccept":
+    case "giftTakeBack":
+    case "giftDecline":
+      return typeof b.giftId === "string" && b.giftId && b.giftId.length <= 100
+        ? { action: b.action, giftId: b.giftId }
+        : null;
     default:
       return null;
   }
 }
+
+export const isGiftAction = (a: GardenAction | GiftAction): a is GiftAction =>
+  a.action.startsWith("gift");
 
 /**
  * The garden after an action, or null when it changes nothing (already
@@ -83,7 +112,7 @@ export function applyAction(
         const ago = daysBetween(d, today);
         return ago >= 0 && ago <= OFFLINE_GRACE_DAYS && !Number.isNaN(ago);
       });
-      const result = waterAll(garden, [...kept, today], random);
+      const result = waterAll(garden, request.today === false ? kept : [...kept, today], random);
       return result.watered.length > 0 ? result.garden : null;
     }
     case "plant":

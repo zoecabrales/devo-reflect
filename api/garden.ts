@@ -5,21 +5,85 @@
 // The devo plant garden lives on the server. The app asks for an action and
 // gets the garden back; the server uses its own clock and its own dice, so a
 // device can't choose a seed's species, add growth or backdate a watering.
+//                   { action: "giftSend", index, toUid, fromName }
+//                   { action: "giftAccept" | "giftTakeBack" | "giftDecline", giftId }
 // Answers { garden } (garden null before the first watering) and
 // { garden, changed: false } when the action changed nothing.
 // Saved data: gardens/{uid}, written only here. The first call copies a
 // garden saved by an earlier version from users/{uid}/garden/main.
 
-import { applyAction, parseAction, serverToday } from "../src/features/garden/gardenActions";
+import {
+  applyAction,
+  isGiftAction,
+  type GiftAction,
+  parseAction,
+  serverToday,
+} from "../src/features/garden/gardenActions";
+import { addSeed, parseGift, takeSeed } from "../src/features/garden/seedGifts";
 import { parseGarden } from "../src/features/garden/gardenParse";
 import { adminDb, callerUid } from "./_lib/admin";
-import { FieldValue } from "firebase-admin/firestore";
+import { FieldValue, type Firestore } from "firebase-admin/firestore";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json" },
   });
+
+/**
+ * A seed gift, done in one transaction so the seed is never in both places or
+ * neither. The species comes from the sender's pouch, never from the request.
+ * Answers "ok", "full" (the receiving pouch has no room) or "gone".
+ */
+async function runGift(db: Firestore, uid: string, a: GiftAction) {
+  const gardenRef = (id: string) => db.collection("gardens").doc(id);
+  const connected = async (tx: FirebaseFirestore.Transaction, x: string, y: string) =>
+    (await tx.get(db.collection("connections").doc(`${x}_${y}`))).exists ||
+    (await tx.get(db.collection("connections").doc(`${y}_${x}`))).exists;
+  const read = async (tx: FirebaseFirestore.Transaction, id: string) => {
+    let data = (await tx.get(gardenRef(id))).data();
+    if (!data) data = (await tx.get(db.doc(`users/${id}/garden/main`))).data();
+    return parseGarden(data);
+  };
+  return db.runTransaction(async (tx) => {
+    if (a.action === "giftSend") {
+      if (a.toUid === uid || !(await connected(tx, uid, a.toUid))) return "gone";
+      const garden = await read(tx, uid);
+      const species = garden?.pouch?.[a.index];
+      const next = species ? takeSeed(garden, a.index, species) : null;
+      if (!next || !species) return "gone";
+      tx.set(gardenRef(uid), { ...next, updatedAt: FieldValue.serverTimestamp() });
+      tx.set(db.collection("seedGifts").doc(), {
+        fromUid: uid,
+        fromName: a.fromName,
+        toUid: a.toUid,
+        species,
+        status: "pending",
+        createdAt: Date.now(),
+      });
+      return "ok";
+    }
+    const giftRef = db.collection("seedGifts").doc(a.giftId);
+    const gift = parseGift(a.giftId, (await tx.get(giftRef)).data());
+    if (!gift) return "gone";
+    if (a.action === "giftDecline") {
+      if (gift.toUid !== uid || gift.status !== "pending") return "gone";
+      tx.update(giftRef, { status: "declined" });
+      return "ok";
+    }
+    // Accepting puts the seed in your pouch; taking back, in the sender's
+    const mine =
+      a.action === "giftAccept"
+        ? gift.toUid === uid && gift.status === "pending" && (await connected(tx, uid, gift.fromUid))
+        : gift.fromUid === uid;
+    if (!mine) return "gone";
+    const next = addSeed(await read(tx, uid), gift.species);
+    if (!next) return "full";
+    tx.set(gardenRef(uid), { ...next, updatedAt: FieldValue.serverTimestamp() });
+    tx.delete(giftRef);
+    return "ok";
+  });
+}
 
 export async function POST(request: Request): Promise<Response> {
     const uid = await callerUid(request);
@@ -36,6 +100,11 @@ export async function POST(request: Request): Promise<Response> {
 
     try {
       const db = adminDb();
+      if (isGiftAction(action)) {
+        const result = await runGift(db, uid, action);
+        const garden = parseGarden((await db.collection("gardens").doc(uid).get()).data());
+        return json(200, { result, garden });
+      }
       const ref = db.collection("gardens").doc(uid);
       const today = serverToday(Date.now());
       const result = await db.runTransaction(async (tx) => {

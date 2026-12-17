@@ -51,6 +51,14 @@ describe("applyAction", () => {
     expect(next?.plants[0].growthDays).toBe(6);
   });
 
+  it("sends days kept offline without counting today when asked", () => {
+    const g = garden({ lastWateredOn: day(5), plants: [{ id: "p1", species: "oak", plantedOn: day(1), growthDays: 4 }] });
+    const next = applyAction(g, { action: "water", dates: [day(6)], today: false }, day(7), fixed);
+    expect(next?.lastWateredOn).toBe(day(6));
+    expect(applyAction(g, { action: "water", dates: [], today: false }, day(7), fixed)).toBeNull();
+    expect(parseAction({ action: "water", today: false })).toEqual({ action: "water", today: false });
+  });
+
   it("refuses too many or malformed offline dates", () => {
     expect(parseAction({ action: "water", dates: ["tomorrow"] })).toBeNull();
     expect(parseAction({ action: "water", dates: Array(8).fill("2026-03-01") })).toBeNull();
