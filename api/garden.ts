@@ -48,6 +48,7 @@ async function syncBoard(db: Firestore, uid: string, garden: Garden | null): Pro
         species: p.species,
         growthDays: p.growthDays,
         dead: p.dead === true,
+        plantedDay: dayIndexOf(p.plantedOn),
       })),
       wateredDay: garden.lastWateredOn ? dayIndexOf(garden.lastWateredOn) : 0,
     });

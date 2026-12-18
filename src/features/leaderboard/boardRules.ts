@@ -2,8 +2,8 @@
 // The same limits are enforced by firestore.rules; change both together.
 // Spec: docs/superpowers/specs/2026-12-11-devo-plant-leaderboard-design.md
 
-import { KIND_RULES, SPECIES, type Rarity } from "@/src/features/garden/gardenConstants";
-import { sha256Hex } from "@/src/utils/sha256";
+import { KIND_RULES, SPECIES, type Rarity } from "../garden/gardenConstants";
+import { sha256Hex } from "../../utils/sha256";
 
 /** The days the board counts over. */
 export const BOARD_DAYS = 30;
@@ -31,6 +31,8 @@ export interface BoardPlant {
   species: string;
   growthDays: number;
   dead: boolean;
+  /** The day number it was planted; a plant's dry clock never starts before the day before. */
+  plantedDay?: number;
 }
 
 export interface BoardEntry {
@@ -52,9 +54,11 @@ export function parseEntry(id: string, data: Record<string, unknown> | undefined
   const recent = data.recent.filter((d): d is number => Number.isInteger(d));
   const plants = (Array.isArray(data.plants) ? data.plants : []).flatMap((p): BoardPlant[] => {
     if (!p || typeof p !== "object") return [];
-    const { species, growthDays, dead } = p as Record<string, unknown>;
+    const { species, growthDays, dead, plantedDay } = p as Record<string, unknown>;
     if (typeof species !== "string" || typeof growthDays !== "number" || growthDays < 0) return [];
-    return [{ species, growthDays, dead: dead === true }];
+    const plant: BoardPlant = { species, growthDays, dead: dead === true };
+    if (typeof plantedDay === "number" && Number.isInteger(plantedDay)) plant.plantedDay = plantedDay;
+    return [plant];
   });
   return {
     id,
@@ -131,9 +135,11 @@ const rarityOf = (species: string) =>
 
 /** The plants still alive on `today`: not marked dead, and not dry for too long. */
 export function livingPlants(entry: BoardEntry, today: number): BoardPlant[] {
-  const dry = Math.max(0, today - entry.wateredDay);
   return entry.plants.filter((p) => {
     if (p.dead) return false;
+    // A seed planted into a long-unwatered garden starts fresh, as in the garden
+    const since = Math.max(entry.wateredDay, (p.plantedDay ?? 0) - 1);
+    const dry = Math.max(0, today - since);
     const kind = SPECIES.find((s) => s.id === p.species)?.kind ?? "tree";
     return dry < KIND_RULES[kind].deadAfter;
   });

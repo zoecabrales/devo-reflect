@@ -7,7 +7,7 @@ import {
 
 const entry = (
   id: string,
-  plants: { species: string; growthDays: number; dead?: boolean }[],
+  plants: { species: string; growthDays: number; dead?: boolean; plantedDay?: number }[],
   wateredDay = 100,
 ): BoardEntry => ({
   id,
@@ -29,6 +29,18 @@ describe("livingPlants", () => {
     expect(livingPlants(e, 100).map((p) => p.species)).toEqual(["oak", "rose"]);
     expect(livingPlants(e, 111).map((p) => p.species)).toEqual(["oak"]);
     expect(livingPlants(e, 121)).toEqual([]);
+  });
+});
+
+describe("a seed planted into a long-unwatered garden", () => {
+  it("starts fresh instead of showing as dead", () => {
+    // Garden last watered on day 40; a rose planted on day 99 is not dry yet on day 100
+    const e = entry("a", [{ species: "rose", growthDays: 0, plantedDay: 99 }], 40);
+    expect(livingPlants(e, 100)).toHaveLength(1);
+    // Without the planting day it would count 60 dry days
+    expect(livingPlants(entry("b", [{ species: "rose", growthDays: 0 }], 40), 100)).toHaveLength(0);
+    // It still dies after its own 11 dry days
+    expect(livingPlants(e, 110)).toHaveLength(0);
   });
 });
 
@@ -89,11 +101,11 @@ describe("parseEntry plants", () => {
       recent: [],
       lastDay: 0,
       wateredDay: 55,
-      plants: [{ species: "oak", growthDays: 3 }, { species: 4 }, null, { species: "fig", growthDays: 2, dead: true }],
+      plants: [{ species: "oak", growthDays: 3, plantedDay: 7 }, { species: 4 }, null, { species: "fig", growthDays: 2, dead: true }],
     });
     expect(e?.wateredDay).toBe(55);
     expect(e?.plants).toEqual([
-      { species: "oak", growthDays: 3, dead: false },
+      { species: "oak", growthDays: 3, dead: false, plantedDay: 7 },
       { species: "fig", growthDays: 2, dead: true },
     ]);
     expect(parseEntry("id", { name: "A", recent: [] })?.plants).toEqual([]);
