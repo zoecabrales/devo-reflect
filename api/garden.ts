@@ -7,8 +7,9 @@
 // device can't choose a seed's species, add growth or backdate a watering.
 // Answers { garden } (garden null before the first watering) and
 // { garden, changed: false } when the action changed nothing.
-// Saved data: gardens/{uid}, written only here. The first call copies a
-// garden saved by an earlier version from users/{uid}/garden/main.
+// Saved data: gardens/{uid}, written only here. A garden saved by an earlier
+// version (users/{uid}/garden/main) is not copied: it was written by the
+// device, so it can't be trusted, and the feature is not released.
 
 import { applyAction, parseAction, serverToday } from "../src/features/garden/gardenActions";
 import { parseGarden } from "../src/features/garden/gardenParse";
@@ -39,12 +40,7 @@ export async function POST(request: Request): Promise<Response> {
       const ref = db.collection("gardens").doc(uid);
       const today = serverToday(Date.now());
       const result = await db.runTransaction(async (tx) => {
-        let data = (await tx.get(ref)).data();
-        // A garden from before the server kept them: copy it over once
-        if (!data) {
-          data = (await tx.get(db.doc(`users/${uid}/garden/main`))).data();
-        }
-        const current = parseGarden(data);
+        const current = parseGarden((await tx.get(ref)).data());
         const next = applyAction(current, action, today, Math.random);
         if (!next) return { garden: current, changed: false };
         tx.set(ref, { ...next, updatedAt: FieldValue.serverTimestamp() });
