@@ -17,10 +17,10 @@ import {
   syncGifts,
   takeBackGift,
 } from "@/src/services/seedGifts";
-import { dateKeyOf } from "@/src/utils/dateKey";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import type { Garden } from "./gardenRules";
+import { serverToday } from "./gardenActions";
 import { onWatered } from "./wateredEvents";
 
 /**
@@ -47,7 +47,7 @@ export function useGarden() {
 
   const reload = useCallback(() => {
     if (!uid) return;
-    setToday(dateKeyOf(Date.now()));
+    setToday(serverToday(Date.now()));
     loadGarden(uid)
       .then((loadedGarden) => {
         setGarden(loadedGarden);

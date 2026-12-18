@@ -3,7 +3,6 @@ import { emitWatered } from "@/src/features/garden/wateredEvents";
 import { parseGarden } from "@/src/features/garden/gardenParse";
 import { serverToday } from "@/src/features/garden/gardenActions";
 import { isGardenDead, type Garden } from "@/src/features/garden/gardenRules";
-import { dateKeyOf } from "@/src/utils/dateKey";
 import { withTimeout } from "@/src/utils/withTimeout";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { doc, getDoc } from "firebase/firestore";
@@ -41,10 +40,8 @@ export async function askGarden(body: Record<string, unknown>): Promise<GardenRe
 }
 
 // Firestore path: gardens/{uid}, written only by the server. A garden saved by
-// an earlier version (users/{uid}/garden/main) is shown until the server has
-// copied it over.
+// an earlier version (users/{uid}/garden/main) is not used.
 const serverGardenDoc = (uid: string) => doc(db, "gardens", uid);
-const oldGardenDoc = (uid: string) => doc(db, "users", uid, "garden", "main");
 
 /** Waterings that could not be saved (offline), as "YYYY-MM-DD" keys. */
 const pendingKey = (uid: string) => `garden:pending:${uid}`;
@@ -58,9 +55,7 @@ const syncedToday = new Map<string, string>();
 /** The user's garden, or null when nothing has been planted. */
 export async function loadGarden(uid: string): Promise<Garden | null> {
   if (!uid) return null;
-  const snap = await getDoc(serverGardenDoc(uid));
-  if (snap.exists()) return parseGarden(snap.data());
-  return parseGarden((await getDoc(oldGardenDoc(uid))).data());
+  return parseGarden((await getDoc(serverGardenDoc(uid))).data());
 }
 
 async function readPending(uid: string): Promise<string[]> {
@@ -134,7 +129,7 @@ export async function waterFromActivity(uid: string): Promise<void> {
   // The board counts devotions, not growth: a dead garden still counts
   if (LEADERBOARD_ENABLED) onBoard(recordDevotion(uid));
   try {
-    if (await syncGarden(uid, dateKeyOf(Date.now()))) emitWatered();
+    if (await syncGarden(uid, serverToday(Date.now()))) emitWatered();
   } catch (error) {
     console.warn("Garden not watered", error);
     reportError(error);

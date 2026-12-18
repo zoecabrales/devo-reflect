@@ -17,6 +17,7 @@ describe("parseAction", () => {
     expect(parseAction({ action: "plant", index: 2 })).toEqual({ action: "plant", index: 2 });
     expect(parseAction({ action: "collect", plantId: "p1" })).toEqual({ action: "collect", plantId: "p1" });
     expect(parseAction({ action: "remove", plantId: "p1" })).toEqual({ action: "remove", plantId: "p1" });
+    expect(parseAction({ action: "deleteGarden" })).toEqual({ action: "deleteGarden" });
   });
 
   it("refuses anything else, and ignores extra fields", () => {
@@ -89,7 +90,7 @@ describe("applyAction", () => {
   });
 
   it("does nothing for a garden that does not exist, other than watering", () => {
-    for (const a of [{ action: "plant", index: 0 }, { action: "trade" }, { action: "clear" }, { action: "collect", plantId: "x" }, { action: "remove", plantId: "x" }] as const) {
+    for (const a of [{ action: "plant", index: 0 }, { action: "trade" }, { action: "clear" }, { action: "deleteGarden" }, { action: "collect", plantId: "x" }, { action: "remove", plantId: "x" }] as const) {
       expect(applyAction(null, a, day(10), fixed)).toBeNull();
     }
   });
