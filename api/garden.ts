@@ -101,11 +101,6 @@ export async function POST(request: Request): Promise<Response> {
 
     try {
       const db = adminDb();
-      if (action.action === "deleteGarden") {
-        await db.collection("gardens").doc(uid).delete();
-        await db.doc(`users/${uid}/garden/main`).delete();
-        return json(200, { garden: null, changed: true });
-      }
       if (isGiftAction(action)) {
         const result = await runGift(db, uid, action);
         const garden = parseGarden((await db.collection("gardens").doc(uid).get()).data());
