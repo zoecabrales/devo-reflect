@@ -8,6 +8,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { askGarden } from "./garden";
 
 export interface UserProfile {
   uid: string;
@@ -48,7 +49,6 @@ export const USER_COLLECTIONS = [
   "verse-marks",
   "notifications",
   "push-subscriptions",
-  "garden",
 ] as const;
 
 /** Firestore allows at most 500 writes in one batch. */
@@ -72,7 +72,8 @@ export async function deleteUserData(uid: string): Promise<void> {
       await batch.commit();
     }
   }
-  // The garden kept by the server (api/garden.ts); its owner may delete it
-  await deleteDoc(doc(db, "gardens", uid));
+  // The garden is kept by the server and can't be deleted from the app (that
+  // would let someone roll a new seed), so the server deletes it
+  await askGarden({ action: "deleteGarden" });
   await deleteDoc(doc(db, "users", uid));
 }
