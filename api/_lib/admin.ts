@@ -17,13 +17,21 @@ function app() {
 export const adminDb = () => getFirestore(app());
 export const adminAuth = () => getAuth(app());
 
-/** The uid of a signed-in caller (Bearer Firebase ID token), or null. */
-export async function callerUid(request: Request): Promise<string | null> {
+/** Who is calling (Bearer Firebase ID token), or null when not signed in. */
+export async function caller(
+  request: Request,
+): Promise<{ uid: string; emailVerified: boolean } | null> {
   const header = request.headers.get("authorization") ?? "";
   if (!header.startsWith("Bearer ")) return null;
   try {
-    return (await adminAuth().verifyIdToken(header.slice(7))).uid;
+    const token = await adminAuth().verifyIdToken(header.slice(7));
+    return { uid: token.uid, emailVerified: token.email_verified === true };
   } catch {
     return null;
   }
+}
+
+/** The uid of a signed-in caller (Bearer Firebase ID token), or null. */
+export async function callerUid(request: Request): Promise<string | null> {
+  return (await caller(request))?.uid ?? null;
 }

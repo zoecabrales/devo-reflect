@@ -24,7 +24,7 @@ import { dayIndexOf, type Garden } from "../src/features/garden/gardenRules";
 import { addSeed, parseGift, takeSeed } from "../src/features/garden/seedGifts";
 import { boardId } from "../src/features/leaderboard/boardRules";
 import { parseGarden } from "../src/features/garden/gardenParse";
-import { adminDb, callerUid } from "./_lib/admin";
+import { adminDb, caller } from "./_lib/admin";
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
 
 const json = (status: number, body: unknown) =>
@@ -114,8 +114,9 @@ async function runGift(db: Firestore, uid: string, a: GiftAction) {
 }
 
 export async function POST(request: Request): Promise<Response> {
-    const uid = await callerUid(request);
-    if (!uid) return json(401, { error: "sign in first" });
+    const who = await caller(request);
+    if (!who) return json(401, { error: "sign in first" });
+    const uid = who.uid;
 
     let body: unknown;
     try {
@@ -129,6 +130,9 @@ export async function POST(request: Request): Promise<Response> {
     try {
       const db = adminDb();
       if (isGiftAction(action)) {
+        // Same as the old gift rules: sending, accepting and declining need a
+        // verified email
+        if (!who.emailVerified) return json(403, { error: "verify your email first" });
         const result = await runGift(db, uid, action);
         const garden = parseGarden((await db.collection("gardens").doc(uid).get()).data());
         await syncBoard(db, uid, garden);
