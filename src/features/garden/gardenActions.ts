@@ -25,9 +25,7 @@ export type GardenAction =
   | { action: "remove"; plantId: string }
   | { action: "clear" }
   /** Copies the plants onto the person's board entry, if they have one. */
-  | { action: "boardSync" }
-  /** Deletes the garden, for account deletion. */
-  | { action: "deleteGarden" };
+  | { action: "boardSync" };
 
 /**
  * How many days back a watering done offline may be sent. The device can't
@@ -66,7 +64,6 @@ export function parseAction(body: unknown): GardenAction | GiftAction | null {
     case "trade":
     case "clear":
     case "boardSync":
-    case "deleteGarden":
       return { action: b.action };
     case "plant":
       return typeof b.index === "number" && Number.isInteger(b.index) && b.index >= 0
@@ -128,7 +125,6 @@ export function applyAction(
     case "collect":
       return garden ? collectSeed(garden, request.plantId, today, random) : null;
     case "boardSync":
-    case "deleteGarden":
       return null;
     case "trade":
       return garden ? tradePouch(garden, random) : null;

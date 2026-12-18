@@ -8,7 +8,6 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { db } from "./firebase";
-import { askGarden } from "./garden";
 
 export interface UserProfile {
   uid: string;
@@ -72,8 +71,5 @@ export async function deleteUserData(uid: string): Promise<void> {
       await batch.commit();
     }
   }
-  // The garden is kept by the server and can't be deleted from the app (that
-  // would let someone roll a new seed), so the server deletes it
-  await askGarden({ action: "deleteGarden" });
   await deleteDoc(doc(db, "users", uid));
 }

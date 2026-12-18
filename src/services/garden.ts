@@ -39,6 +39,23 @@ export async function askGarden(body: Record<string, unknown>): Promise<GardenRe
   return { garden: parseGarden(data.garden), changed: data.changed ?? true, result: data.result };
 }
 
+/**
+ * Deletes the login and the garden together, on the server (api/account.ts).
+ * The garden can't be deleted on its own, or someone could replant for a new
+ * seed. Needs a sign-in from the last few minutes, so the token is refreshed
+ * after the password check.
+ */
+export async function deleteAccountOnServer(): Promise<void> {
+  const token = await auth.currentUser?.getIdToken(true);
+  if (!token) throw new Error("Not signed in");
+  const response = await fetch(`${API_BASE}/api/account`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ action: "delete" }),
+  });
+  if (!response.ok) throw new Error(`The account server answered ${response.status}`);
+}
+
 // Firestore path: gardens/{uid}, written only by the server. A garden saved by
 // an earlier version (users/{uid}/garden/main) is not used.
 const serverGardenDoc = (uid: string) => doc(db, "gardens", uid);

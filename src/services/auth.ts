@@ -2,7 +2,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
     EmailAuthProvider,
     createUserWithEmailAndPassword,
-    deleteUser,
     reauthenticateWithCredential,
     reload,
     sendEmailVerification,
@@ -18,6 +17,7 @@ import { BRETHREN_ENABLED } from "@/src/constants/features";
 import { deleteConnectionData } from "./connections";
 import { deleteBoardData } from "./leaderboard";
 import { deviceWantedKey, turnOffThisDevice } from "./notifications";
+import { deleteAccountOnServer } from "./garden";
 import { createUserProfile, deleteUserData } from "./firestore";
 import { clearDeviceMarks } from "./verseMarks";
 import { journalDraftKey } from "./journalDraft";
@@ -124,13 +124,17 @@ export async function deleteAccount(currentPassword: string) {
     }
     await deleteBoardData(user.uid);
     await deleteUserData(user.uid);
+    // The server deletes the login and the garden together: the garden can't
+    // be deleted on its own. If this fails, the account is kept to retry.
+    await deleteAccountOnServer();
   } catch (error) {
     throw Object.assign(
       new Error("Could not delete your data. Please try again."),
       { code: "app/delete-data-failed", cause: error },
     );
   }
-  await deleteUser(user);
+  // The login is gone on the server; clear it from this device
+  await signOut(auth).catch(() => undefined);
   // Data kept on this device (highlights, reading position, daily verse,
   // an unsaved journal entry)
   await clearDeviceMarks(user.uid);
