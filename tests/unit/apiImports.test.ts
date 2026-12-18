@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "fs";
 import { dirname, join, resolve } from "path";
 
 const root = resolve(__dirname, "../..");
-const IMPORT = /(?:from|import|require\()\s*["']([^"']+)["']/g;
+const IMPORT = /(?:from|import\(|import|require\()\s*["']([^"']+)["']/g;
 
 function endpoints(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

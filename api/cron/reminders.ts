@@ -135,7 +135,7 @@ export async function GET(request: Request): Promise<Response> {
     `reminders ${slot} ${date}: ${uids.length} accounts, ${sent} sent, ${skipped} skipped, ${failed} failed`,
   );
   // Once a day, with the morning run: clear out old error reports
-// and gardens left behind by a failed account deletion
+  // and gardens left behind by a failed account deletion
   if (slot === "morning" && !email) {
     await deleteOldReports(date).catch((e) =>
       console.error("could not delete old error reports", e),
