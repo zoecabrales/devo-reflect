@@ -50,6 +50,12 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((utc(to) - utc(from)) / MS_PER_DAY);
 }
 
+/** A "YYYY-MM-DD" key as a day number: whole days since 1970-01-01. */
+export function dayIndexOf(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  return Math.round(Date.UTC(y, m - 1, d) / MS_PER_DAY);
+}
+
 /** The "YYYY-MM-DD" key of the day before `day`. */
 export function dayBefore(day: string): string {
   const [y, m, d] = day.split("-").map(Number);

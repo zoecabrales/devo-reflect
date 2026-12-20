@@ -20,7 +20,9 @@ import {
   parseAction,
   serverToday,
 } from "../src/features/garden/gardenActions";
+import { dayIndexOf, type Garden } from "../src/features/garden/gardenRules";
 import { addSeed, parseGift, takeSeed } from "../src/features/garden/seedGifts";
+import { boardId } from "../src/features/leaderboard/boardRules";
 import { parseGarden } from "../src/features/garden/gardenParse";
 import { adminDb, caller } from "./_lib/admin";
 import { FieldValue, type Firestore } from "firebase-admin/firestore";
@@ -30,6 +32,31 @@ const json = (status: number, body: unknown) =>
     status,
     headers: { "Content-Type": "application/json" },
   });
+
+/**
+ * Copies the garden's plants onto the person's board entry, if they joined the
+ * board. Only the server writes these (the rules refuse the app), so the
+ * boards show what the server knows. Never throws: the board must not get in
+ * the garden's way.
+ */
+async function syncBoard(db: Firestore, uid: string, garden: Garden | null): Promise<void> {
+  if (!garden) return;
+  try {
+    const ref = db.collection("leaderboard").doc(boardId(uid));
+    if (!(await ref.get()).exists) return;
+    await ref.update({
+      plants: garden.plants.map((p) => ({
+        species: p.species,
+        growthDays: p.growthDays,
+        dead: p.dead === true,
+        plantedDay: dayIndexOf(p.plantedOn),
+      })),
+      wateredDay: garden.lastWateredOn ? dayIndexOf(garden.lastWateredOn) : 0,
+    });
+  } catch (e) {
+    console.error("board not updated", e);
+  }
+}
 
 /**
  * A seed gift, done in one transaction so the seed is never in both places or
@@ -108,9 +135,15 @@ export async function POST(request: Request): Promise<Response> {
         if (!who.emailVerified) return json(403, { error: "verify your email first" });
         const result = await runGift(db, uid, action);
         const garden = parseGarden((await db.collection("gardens").doc(uid).get()).data());
+        await syncBoard(db, uid, garden);
         return json(200, { result, garden });
       }
       const ref = db.collection("gardens").doc(uid);
+      if (action.action === "boardSync") {
+        const garden = parseGarden((await ref.get()).data());
+        await syncBoard(db, uid, garden);
+        return json(200, { garden, changed: false });
+      }
       const today = serverToday(Date.now());
       const result = await db.runTransaction(async (tx) => {
         const current = parseGarden((await tx.get(ref)).data());
@@ -119,6 +152,7 @@ export async function POST(request: Request): Promise<Response> {
         tx.set(ref, { ...next, updatedAt: FieldValue.serverTimestamp() });
         return { garden: next, changed: true };
       });
+      if (result.changed) await syncBoard(db, uid, result.garden);
       return json(200, result);
     } catch (e) {
       console.error(e);

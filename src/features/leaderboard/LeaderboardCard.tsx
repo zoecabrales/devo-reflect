@@ -5,42 +5,66 @@ import { auth } from "@/src/services/firebase";
 import {
   joinBoard,
   leaveBoard,
-  loadBoard,
+  loadBoards,
   loadMyEntry,
   retryDevotion,
 } from "@/src/services/leaderboard";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { PlantArt } from "@/src/features/garden/PlantArt";
+import { SPECIES } from "@/src/features/garden/gardenConstants";
+import { stageFor } from "@/src/features/garden/gardenRules";
 import {
   type BoardEntry,
   BOARD_NAME_MAX,
+  BOARD_TITLES,
   BOARD_TOP,
   boardId,
   boardName,
-  dayNumber,
-  type Ranked,
-  scoreOf,
+  type PlantBoard,
+  type PlantRanked,
 } from "./boardRules";
 
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
-function Row({ row, mine, theme }: { row: Ranked; mine: boolean; theme: Theme }) {
+const speciesName = (id: string) => SPECIES.find((s) => s.id === id)?.name ?? "Plant";
+
+function Row({ row, board, mine, theme }: { row: PlantRanked; board: PlantBoard; mine: boolean; theme: Theme }) {
   const style = [styles.cell, { color: theme.text }, mine && styles.mine];
+  const { plant } = row;
+  const detail =
+    board === "most"
+      ? `${row.count} ${row.count === 1 ? "plant" : "plants"}`
+      : `${speciesName(plant.species)}, ${days(plant.growthDays)}`;
   return (
-    <View style={styles.row} accessible accessibilityLabel={`Number ${row.rank}, ${row.name}, ${days(row.score)}${mine ? ", you" : ""}`}>
+    <View
+      style={styles.row}
+      accessible
+      accessibilityLabel={`Number ${row.rank}, ${row.name}, ${detail}${mine ? ", you" : ""}`}
+    >
       <Text style={[style, styles.rank]}>{row.rank}</Text>
-      <Text style={[style, styles.name]} numberOfLines={1}>
-        {row.name}
-        {mine ? " (you)" : ""}
-      </Text>
-      <Text style={style}>{row.score}</Text>
+      <PlantArt
+        species={plant.species}
+        stage={stageFor(plant.species, plant.growthDays)}
+        health="healthy"
+        size={36}
+      />
+      <View style={styles.name}>
+        <Text style={style} numberOfLines={1}>
+          {row.name}
+          {mine ? " (you)" : ""}
+        </Text>
+        <Text style={[styles.sub, { color: theme.textSecondary }]} numberOfLines={1}>
+          {detail}
+        </Text>
+      </View>
     </View>
   );
 }
 
 /**
- * Growth tab: the opt-in board of days kept out of the last 30. The list is
+ * Growth tab: the opt-in boards of the oldest, most and rarest plants. The list is
  * read only when asked for, to spare reads.
  */
 export function LeaderboardCard() {
@@ -49,19 +73,18 @@ export function LeaderboardCard() {
   const uid = LEADERBOARD_ENABLED && user?.emailVerified ? user.uid : "";
   // Undefined until loaded, null when not on the board
   const [entry, setEntry] = useState<BoardEntry | null | undefined>(undefined);
-  const [board, setBoard] = useState<Ranked[] | null>(null);
+  const [boards, setBoards] = useState<Record<PlantBoard, PlantRanked[]> | null>(null);
+  const [which, setWhich] = useState<PlantBoard>("oldest");
   const [name, setName] = useState(() => user?.displayName?.trim().split(/\s+/)[0] ?? "");
   const [busy, setBusy] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [note, setNote] = useState<string | null>(null);
-  const [today, setToday] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
       if (!uid) return;
-      setBoard(null);
+      setBoards(null);
       setConfirmLeave(false);
-      setToday(dayNumber(Date.now()));
       retryDevotion(uid)
         .catch((error) => console.warn("Leaderboard day not counted:", error))
         .then(() => loadMyEntry(uid))
@@ -91,10 +114,9 @@ export function LeaderboardCard() {
   }
 
   const show = async () => {
-    const [mine, all] = await Promise.all([loadMyEntry(uid), loadBoard()]);
-    setToday(dayNumber(Date.now()));
+    const [mine, all] = await Promise.all([loadMyEntry(uid), loadBoards()]);
     setEntry(mine);
-    setBoard(all);
+    setBoards(all);
   };
 
   const join = () =>
@@ -108,11 +130,12 @@ export function LeaderboardCard() {
     run(async () => {
       await leaveBoard(uid);
       setEntry(null);
-      setBoard(null);
+      setBoards(null);
       setConfirmLeave(false);
     });
   };
 
+  const board = boards?.[which] ?? null;
   const top = board?.slice(0, BOARD_TOP) ?? [];
   const myId = boardId(uid);
   const own = board?.find((r) => r.id === myId);
@@ -121,11 +144,24 @@ export function LeaderboardCard() {
 
   return (
     <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
-      <Text style={[styles.title, { color: theme.text }]}>Faithfulness board</Text>
+      <Text style={[styles.title, { color: theme.text }]}>{BOARD_TITLES[which]}</Text>
+      <View style={styles.actions}>
+        {(Object.keys(BOARD_TITLES) as PlantBoard[]).map((b) => (
+          <Pressable
+            key={b}
+            onPress={() => setWhich(b)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: b === which }}
+            style={[styles.tab, { borderColor: b === which ? theme.primary : theme.border }]}
+          >
+            <Text style={[styles.buttonText, { color: theme.text }]}>{BOARD_TITLES[b]}</Text>
+          </Pressable>
+        ))}
+      </View>
       <Text style={secondary}>
         {entry
-          ? `You have kept ${days(scoreOf(entry, today))} of the last 30.`
-          : "See how many of the last 30 days people kept a devotion. You appear only if you join, under the name you choose. Other users can see it."}
+          ? "Your garden is shown on these boards, under the name you chose."
+          : "See the oldest, most and rarest plants. You appear only if you join, under the name you choose, with your plants. Other users can see it."}
       </Text>
 
       {!entry && (
@@ -156,24 +192,24 @@ export function LeaderboardCard() {
 
       {board && (
         <View style={styles.list}>
-          {top.length === 0 && <Text style={secondary}>Nobody has a day on the board yet.</Text>}
+          {top.length === 0 && <Text style={secondary}>Nobody has a living plant on this board yet.</Text>}
           {top.map((r) => (
-            <Row key={r.id} row={r} mine={r.id === myId} theme={theme} />
+            <Row key={r.id} row={r} board={which} mine={r.id === myId} theme={theme} />
           ))}
-          {own && !top.includes(own) && <Row row={own} mine theme={theme} />}
+          {own && !top.includes(own) && <Row row={own} board={which} mine theme={theme} />}
         </View>
       )}
 
       <View style={styles.actions}>
         <Pressable onPress={() => run(show)} disabled={busy} accessibilityRole="button" style={outline}>
           <Text style={[styles.buttonText, { color: theme.text }]}>
-            {board ? "Refresh" : "Show the board"}
+            {boards ? "Refresh" : "Show the boards"}
           </Text>
         </Pressable>
         {entry && (
           <Pressable onPress={leave} disabled={busy} accessibilityRole="button" style={outline}>
             <Text style={[styles.buttonText, { color: theme.text }]}>
-              {confirmLeave ? "Tap again to leave and clear your days" : "Leave"}
+              {confirmLeave ? "Tap again to leave the boards" : "Leave"}
             </Text>
           </Pressable>
         )}
@@ -211,5 +247,7 @@ const styles = StyleSheet.create({
   cell: { fontSize: 15 },
   rank: { width: 28 },
   name: { flex: 1 },
+  sub: { fontSize: 13 },
+  tab: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   mine: { fontWeight: "700" },
 });

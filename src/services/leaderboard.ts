@@ -6,8 +6,9 @@ import {
   countDay,
   dayNumber,
   parseEntry,
-  type Ranked,
-  rankBoard,
+  type PlantBoard,
+  type PlantRanked,
+  rankPlants,
 } from "@/src/features/leaderboard/boardRules";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -23,6 +24,7 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "./firebase";
+import { askGarden } from "./garden";
 
 // Firestore path: leaderboard/{boardId(uid)}, one entry per person who joined.
 // The rules only let an entry gain today, once, by the server's clock.
@@ -64,6 +66,10 @@ export async function joinBoard(uid: string, rawName: string): Promise<void> {
     });
   });
   settled.delete(uid);
+  // The server copies your plants onto the new entry; the app can't
+  await askGarden({ action: "boardSync" }).catch((error) =>
+    console.warn("Plants not copied to the board:", error),
+  );
 }
 
 export async function leaveBoard(uid: string): Promise<void> {
@@ -115,8 +121,12 @@ export async function retryDevotion(uid: string): Promise<void> {
   if (uid && (await devotedOn(uid, dayNumber(Date.now())))) await countToday(uid);
 }
 
-/** The board, ranked. Only people with a day in the last BOARD_DAYS appear. */
-export async function loadBoard(): Promise<Ranked[]> {
+/**
+ * The three plant boards, ranked. Only people with a day in the last
+ * BOARD_DAYS and a living plant appear. The plants on each entry were copied
+ * from the garden by the server (api/garden.ts).
+ */
+export async function loadBoards(): Promise<Record<PlantBoard, PlantRanked[]>> {
   const today = dayNumber(Date.now());
   const snap = await getDocs(
     query(
@@ -129,5 +139,9 @@ export async function loadBoard(): Promise<Ranked[]> {
   const entries = snap.docs
     .map((d) => parseEntry(d.id, d.data()))
     .filter((e): e is BoardEntry => e !== null);
-  return rankBoard(entries, today);
+  return {
+    oldest: rankPlants(entries, "oldest", today),
+    most: rankPlants(entries, "most", today),
+    rarest: rankPlants(entries, "rarest", today),
+  };
 }

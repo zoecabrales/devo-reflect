@@ -99,10 +99,11 @@ export default function PrivacyPolicy() {
           </Bullet>
           {LEADERBOARD_ENABLED && (
             <Bullet>
-              Faithfulness board — only if you join it: the name you choose to
-              show and which of the last 30 days you kept a devotion. Other
-              signed-in users can see both. Leaving the board or deleting your
-              account removes it.
+              Plant boards (oldest, most and rarest plants) — only if you join
+              them: the name you choose to show, which of the last 30 days you
+              kept a devotion, and a copy of your plants (their species and
+              how long they have grown). Other signed-in users can see all of
+              it. Leaving the boards or deleting your account removes it.
             </Bullet>
           )}
           <Bullet>

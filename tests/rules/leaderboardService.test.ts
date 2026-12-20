@@ -12,6 +12,11 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 );
 
 // The service talks to whichever Firestore the test sets
+// The server copies plants onto the entry; no server runs here
+jest.mock("@/src/services/garden", () => ({
+  askGarden: jest.fn().mockResolvedValue({ garden: null, changed: false }),
+}));
+
 let mockDb: unknown;
 jest.mock("@/src/services/firebase", () => ({
   __esModule: true,
@@ -24,7 +29,7 @@ jest.mock("@/src/services/firebase", () => ({
 import {
   deleteBoardData,
   joinBoard,
-  loadBoard,
+  loadBoards,
   loadMyEntry,
   recordDevotion,
   retryDevotion,
@@ -49,26 +54,31 @@ function signIn(uid: string) {
     .firestore();
 }
 
-const seed = (uid: string, name: string, recent: number[]) =>
+const seed = (uid: string, name: string, recent: number[], plants: unknown[] = []) =>
   env.withSecurityRulesDisabled(async (ctx) => {
     await setDoc(doc(ctx.firestore(), "leaderboard", boardId(uid)), {
       name,
       recent,
       lastDay: recent[recent.length - 1] ?? 0,
+      plants,
+      wateredDay: recent[recent.length - 1] ?? 0,
     });
   });
 
-it("joins, counts today once and ranks", async () => {
+it("joins, counts today once and lists the plants the server copied", async () => {
   const today = dayNumber(Date.now());
-  await seed("bob", "Bob", [today - 2, today - 1]);
-  await seed("old", "Long ago", [today - 40]);
+  const tree = [{ species: "oak", growthDays: 30, dead: false }];
+  await seed("bob", "Bob", [today - 2, today - 1], tree);
+  await seed("old", "Long ago", [today - 40], tree);
   signIn("alice");
   await joinBoard("alice", "  Alice  ");
-  expect(await loadBoard()).toMatchObject([{ name: "Bob", score: 2 }]);
+  // Alice has no plants on her entry yet (the server adds them), so only Bob shows
+  const first = await loadBoards();
+  expect(first.oldest).toMatchObject([{ name: "Bob", plant: { species: "oak", growthDays: 30 } }]);
   await recordDevotion("alice");
   await recordDevotion("alice");
   expect((await loadMyEntry("alice"))?.recent).toEqual([today]);
-  expect((await loadBoard()).map((r) => r.name)).toEqual(["Bob", "Alice"]);
+  expect((await loadBoards()).most.map((r) => r.name)).toEqual(["Bob"]);
 });
 
 it("counts today on joining when the devotion is already done", async () => {

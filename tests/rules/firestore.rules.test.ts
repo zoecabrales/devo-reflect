@@ -543,6 +543,19 @@ describe("leaderboard", () => {
     );
   });
 
+  it("can't show plants or a watering day written from the app", async () => {
+    const db = as(ALICE);
+    const plants = [{ species: "tamarisk", growthDays: 999, dead: false }];
+    await assertFails(setDoc(ref(db), entry({ plants })));
+    await assertFails(setDoc(ref(db), entry({ wateredDay: today() })));
+    await seeded([]);
+    await assertFails(updateDoc(ref(db), { plants }));
+    await assertFails(updateDoc(ref(db), { wateredDay: today() }));
+    await assertFails(
+      updateDoc(ref(db), { recent: [today()], lastDay: today(), plants }),
+    );
+  });
+
   it("is closed to unverified and signed-out users", async () => {
     await seeded([]);
     await assertFails(updateDoc(ref(as(ALICE, false)), { recent: [today()], lastDay: today() }));

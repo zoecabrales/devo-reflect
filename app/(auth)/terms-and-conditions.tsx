@@ -10,10 +10,10 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-// Update when the wording changes. The Brethren and Faithfulness board parts
+// Update when the wording changes. The Brethren and plant boards parts
 // only show while those features are switched on, so update the date again
 // when one goes live.
-const EFFECTIVE_DATE = "December 11, 2026";
+const EFFECTIVE_DATE = "December 17, 2026";
 const CONTACT_EMAIL = "jirehzoe@gmail.com";
 
 function Section({
@@ -123,10 +123,10 @@ export default function TermsAndConditions() {
           </Body>
           {LEADERBOARD_ENABLED && (
             <Body>
-              The Faithfulness board is optional. If you join it, you allow us
-              to show the name you choose and how many of the last 30 days you
-              kept a devotion to other signed-in users. You can leave it at any
-              time. We may remove a name from the board, and keep an account
+              The plant boards are optional. If you join them, you allow us to
+              show the name you choose and your plants (their species and how
+              long they have grown) to other signed-in users. You can leave
+              them at any time. We may remove a name from the board, and keep an account
               off it, if the name or its use breaks these terms.
             </Body>
           )}
@@ -168,7 +168,7 @@ export default function TermsAndConditions() {
           {LEADERBOARD_ENABLED && (
             <>
               <Bullet>
-                Show a Faithfulness board name that is offensive or misleading,
+                Show a plant board name that is offensive or misleading,
                 or that impersonates someone else.
               </Bullet>
               <Bullet>

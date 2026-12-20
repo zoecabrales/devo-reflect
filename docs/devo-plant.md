@@ -145,20 +145,26 @@ Removing a connection returns their waiting seeds to whoever sent them.
 Deleting your account deletes the seeds you sent and returns the seeds waiting
 for you.
 
-## 9. The Faithfulness board (switched off for now)
+## 9. The plant boards (switched off for now)
 
-An opt-in board on the Growth tab. It shows how many of the last 30 days each
-person on it kept a devotion. It is switched on with
-`EXPO_PUBLIC_FEATURE_LEADERBOARD=true`.
+Three opt-in boards on the Growth tab: **Oldest plants**, **Most plants** and
+**Rarest plants**. It is switched on with `EXPO_PUBLIC_FEATURE_LEADERBOARD=true`.
 
 - **Joining:** nobody appears until they tap **Join** and choose the name to
-  show (up to 30 characters). **Leave** removes you at once.
+  show (up to 30 characters). **Leave** removes you at once. One name covers all
+  three boards.
 - **Who can see it:** signed-in users with a verified email, not the open web.
-- **What it shows:** the top 20, and your own position.
-- **What counts:** the same acts as watering, once a day. Days change at midnight
-  Philippine time (UTC+8).
-- **Your garden isn't used:** the board never reads it, so editing a garden
-  can't change a ranking.
+- **Oldest:** ranked by the growth days of a person's oldest living plant.
+- **Most:** ranked by living plants (up to 5), then their total growth days.
+- **Rarest:** ranked by the rarest living plant, then the oldest of that rarity.
+- **Each row:** a small picture of the plant, its species and days, and the top
+  20 are listed with your own position.
+- **Who can appear:** people who kept a devotion in the last 30 days and have a
+  living plant.
+- **Where plants come from:** the server copies them from the server-kept garden
+  onto your entry after every garden change (`api/garden.ts`), and the rules
+  refuse any write of plants from the app. So a species or age can't be faked.
+  Days kept still work as before and are added by the app, once a day.
 
 ## Your data
 
