@@ -1,6 +1,7 @@
 import { showAlert } from "@/src/components";
 import { useAppTheme } from "@/src/contexts/ThemeContext";
 import { auth } from "@/src/services/firebase";
+import { waterFromActivity } from "@/src/services/garden";
 import {
   addEntry,
   JournalEntry,
@@ -219,8 +220,14 @@ export default function JournalCompose() {
         // Keep a copy on the device first, so nothing is lost if this doesn't go through
         await saveJournalDraft(uid, { entryId: entryIdRef.current, draft });
         const write = addEntry(uid, draft, entryIdRef.current);
-        // Even if it finishes later (back online), the copy is no longer needed
-        write.then(() => clearJournalDraft(uid)).catch(() => {});
+        // Even if it finishes later (back online), the copy is no longer needed,
+        // and the entry counts for the plant only once it is really saved
+        write
+          .then(() => {
+            waterFromActivity(uid);
+            return clearJournalDraft(uid);
+          })
+          .catch(() => {});
         const result = await raceTimeout(write, SAVE_WAIT_MS);
         if (result.timedOut) {
           showAlert(

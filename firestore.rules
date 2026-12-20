@@ -6,8 +6,22 @@ service cloud.firestore {
     // Each user can only read and write their own data.
     // Covers all sub-collections: journal, bookmarks, prayers, growth-calendar,
     // reading-plans, memory-verses
+    // The one exception: the old garden path is read-only (see "gardens" below),
+    // so nobody can plant a rare seed there. The server does not use it; it is
+    // deleted with the account (api/account.ts).
     match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow write: if request.auth != null && request.auth.uid == uid
+        && !string(document).matches("/garden(/.*)?");
+    }
+
+    // The garden itself. Kept by the server (api/garden.ts), which uses its own
+    // clock and dice, so the owner can read it and nobody can write it.
+    match /gardens/{uid} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      // Not deletable either: deleting it and watering again would roll a new
+      // seed. Account deletion goes through the server (action deleteGarden).
+      allow write: if false;
     }
 
     // ── Brethren ─────────────────────────────────────────────────
@@ -65,6 +79,81 @@ service cloud.firestore {
         && request.resource.data.createdAt is int
         && exists(/databases/$(database)/documents/connectionRequests/$(
              request.resource.data.requesterId + "_" + myEmail()));
+    }
+
+    // A plant seed on its way from one connection to another. It is deleted
+    // when it lands in a pouch (the receiver's on accepting, or back in the
+    // sender's); a declined one is on its way back to the sender.
+    match /seedGifts/{giftId} {
+      // Created, accepted and taken back by the server only
+      // (api/garden.ts), so a gift's species is always one that was in the
+      // sender's pouch. Both people can read it.
+      allow create: if false;
+      // The receiver can only mark a pending gift declined, which is what
+      // removing a connection and deleting an account do from the app
+      allow update: if verified()
+        && resource.data.toUid == request.auth.uid
+        && resource.data.status == "pending"
+        && request.resource.data.status == "declined"
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(["status"]);
+      // A gift that is gone reads as empty
+      allow get: if verified()
+        && (resource == null
+            || resource.data.fromUid == request.auth.uid
+            || resource.data.toUid == request.auth.uid);
+      allow list: if verified()
+        && (resource.data.fromUid == request.auth.uid
+            || resource.data.toUid == request.auth.uid);
+      // Deleting your own gift only loses you the seed, so account deletion can
+      allow delete: if verified() && resource.data.fromUid == request.auth.uid;
+    }
+
+    // ── Leaderboard ──────────────────────────────────────────────
+    // One entry per person who joined. An entry can only ever gain today,
+    // once, by the server's clock, so nobody can claim more than one day a
+    // day or fill in past ones. Days change at midnight UTC+8. Limits match
+    // src/features/leaderboard/boardRules.ts.
+    function boardDay() {
+      return int((request.time.toMillis() + 28800000) / 86400000);
+    }
+    // Others can list the board, so entries are saved under a one-way scramble
+    // of the account id (boardId in boardRules.ts), never the id itself
+    function ownsEntry(entryId) {
+      return request.auth != null
+        && entryId == hashing.sha256(request.auth.uid).toHexString().lower();
+    }
+    // Added from the console, under the entry's id, to keep someone off
+    function bannedFromBoard(entryId) {
+      return exists(/databases/$(database)/documents/leaderboardBans/$(entryId));
+    }
+    match /leaderboard/{entryId} {
+      allow read: if verified();
+      allow create: if verified()
+        && ownsEntry(entryId)
+        && !bannedFromBoard(entryId)
+        && request.resource.data.keys().hasOnly(["name", "recent", "lastDay", "joinedAt"])
+        && request.resource.data.name is string
+        && request.resource.data.name.trim().size() > 0
+        && request.resource.data.name.size() <= 30
+        && request.resource.data.joinedAt == request.time
+        && ((request.resource.data.recent == []
+              && request.resource.data.lastDay == 0)
+            || (request.resource.data.recent == [boardDay()]
+              && request.resource.data.lastDay == boardDay()));
+      allow update: if verified()
+        && ownsEntry(entryId)
+        && !bannedFromBoard(entryId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(["recent", "lastDay"])
+        && resource.data.lastDay < boardDay()
+        && request.resource.data.lastDay == boardDay()
+        // Today added to the end, keeping the last 30
+        && request.resource.data.recent
+             == (resource.data.recent.size() < 30
+                   ? resource.data.recent
+                   : resource.data.recent[1:30]).concat([boardDay()]);
+      allow delete: if ownsEntry(entryId);
     }
 
     // A verse shared with the author's connections at the time of sharing

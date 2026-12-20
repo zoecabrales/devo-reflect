@@ -50,7 +50,9 @@ const allFiles = walk(distDir)
   .map((full) => path.relative(distDir, full).split(path.sep).join("/"))
   .sort();
 
-// Scripts that are not the app's entry script are Bible books
+// Scripts that are not the app's entry script are loaded on demand: the Bible
+// books, and the plant artwork (one file per species). Both are handled the
+// same way and listed under "books".
 const SCRIPT_DIR = "_expo/static/js/web/";
 const isBook = (rel) =>
   rel.startsWith(SCRIPT_DIR) && rel.endsWith(".js") && !path.basename(rel).startsWith("entry-");

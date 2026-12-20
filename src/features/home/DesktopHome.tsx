@@ -18,6 +18,7 @@ import {
 } from "@/src/features/shareImage/ShareImageSheet";
 import { BRETHREN_ENABLED } from "@/src/constants/features";
 import { SharedVersesCard } from "@/src/features/connections/SharedVersesCard";
+import { GardenMini } from "@/src/features/garden/GardenMini";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 type Props = {
@@ -136,6 +137,11 @@ export function DesktopHome({
               }
             />
           </View>
+        </View>
+
+        {/* ── Devo plant ── */}
+        <View style={{ marginTop: 16 }}>
+          <GardenMini />
         </View>
 
         {/* ── Verses shared by Brethren ── */}

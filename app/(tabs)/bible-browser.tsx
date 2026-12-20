@@ -30,6 +30,7 @@ import {
     syncVerseMarks,
 } from "@/src/services/verseMarks";
 import { auth } from "@/src/services/firebase";
+import { useChapterWatering } from "@/src/features/garden/useChapterWatering";
 import { withTimeout } from "@/src/utils/withTimeout";
 import {
   ShareImageSheet,
@@ -216,6 +217,13 @@ export default function BibleBrowser() {
   const [screen, setScreen] = useState<Screen>("books");
   const [book, setBook] = useState<BibleBook | null>(null);
   const [chapter, setChapter] = useState<number | null>(null);
+  // Staying on a chapter for 30 seconds waters the devo plant
+  useChapterWatering(
+    uid,
+    book?.id ?? null,
+    // Only while the chapter text is open, not the chapter list
+    screen === "verses" ? chapter : null,
+  );
   const [verses, setVerses] = useState<ChapterVerse[]>([]);
   const [loading, setLoading] = useState(false);
   // false, or why the chapter didn't load ("offline" only for online versions)

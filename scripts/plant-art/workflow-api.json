@@ -1,0 +1,446 @@
+{
+ "clip": {
+  "class_type": "CLIPLoader",
+  "inputs": {
+   "clip_name": "qwen_3_4b_fp8_mixed.safetensors",
+   "type": "flux2"
+  }
+ },
+ "vae": {
+  "class_type": "VAELoader",
+  "inputs": {
+   "vae_name": "flux2-vae.safetensors"
+  }
+ },
+ "unet": {
+  "class_type": "UNETLoader",
+  "inputs": {
+   "unet_name": "flux-2-klein-4b-fp8.safetensors",
+   "weight_dtype": "default"
+  }
+ },
+ "sampler": {
+  "class_type": "KSamplerSelect",
+  "inputs": {
+   "sampler_name": "euler"
+  }
+ },
+ "noise": {
+  "class_type": "RandomNoise",
+  "inputs": {
+   "noise_seed": 7000
+  }
+ },
+ "pos": {
+  "class_type": "CLIPTextEncode",
+  "inputs": {
+   "clip": [
+    "clip",
+    0
+   ],
+   "text": "<redraw prompt: see STYLE and STAGES in plant.py>"
+  }
+ },
+ "neg": {
+  "class_type": "ConditioningZeroOut",
+  "inputs": {
+   "conditioning": [
+    "pos",
+    0
+   ]
+  }
+ },
+ "sigmas": {
+  "class_type": "Flux2Scheduler",
+  "inputs": {
+   "steps": 4,
+   "width": 1024,
+   "height": 1024
+  }
+ },
+ "latent": {
+  "class_type": "EmptyFlux2LatentImage",
+  "inputs": {
+   "width": 1024,
+   "height": 1024,
+   "batch_size": 1
+  }
+ },
+ "ref_img0": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "photo.png"
+  }
+ },
+ "ref0": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "ref_img0",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "pos_ref0": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "pos",
+    0
+   ],
+   "latent": [
+    "ref0",
+    0
+   ]
+  }
+ },
+ "neg_ref0": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "neg",
+    0
+   ],
+   "latent": [
+    "ref0",
+    0
+   ]
+  }
+ },
+ "ref_img1": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "style-anchor.png"
+  }
+ },
+ "ref1": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "ref_img1",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "pos_ref1": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "pos_ref0",
+    0
+   ],
+   "latent": [
+    "ref1",
+    0
+   ]
+  }
+ },
+ "neg_ref1": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "neg_ref0",
+    0
+   ],
+   "latent": [
+    "ref1",
+    0
+   ]
+  }
+ },
+ "ref_img2": {
+  "class_type": "LoadImage",
+  "inputs": {
+   "image": "mature.png"
+  }
+ },
+ "ref2": {
+  "class_type": "VAEEncode",
+  "inputs": {
+   "pixels": [
+    "ref_img2",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "pos_ref2": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "pos_ref1",
+    0
+   ],
+   "latent": [
+    "ref2",
+    0
+   ]
+  }
+ },
+ "neg_ref2": {
+  "class_type": "ReferenceLatent",
+  "inputs": {
+   "conditioning": [
+    "neg_ref1",
+    0
+   ],
+   "latent": [
+    "ref2",
+    0
+   ]
+  }
+ },
+ "guider": {
+  "class_type": "CFGGuider",
+  "inputs": {
+   "model": [
+    "unet",
+    0
+   ],
+   "positive": [
+    "pos_ref2",
+    0
+   ],
+   "negative": [
+    "neg_ref2",
+    0
+   ],
+   "cfg": 1.0
+  }
+ },
+ "sample": {
+  "class_type": "SamplerCustomAdvanced",
+  "inputs": {
+   "noise": [
+    "noise",
+    0
+   ],
+   "guider": [
+    "guider",
+    0
+   ],
+   "sampler": [
+    "sampler",
+    0
+   ],
+   "sigmas": [
+    "sigmas",
+    0
+   ],
+   "latent_image": [
+    "latent",
+    0
+   ]
+  }
+ },
+ "image": {
+  "class_type": "VAEDecode",
+  "inputs": {
+   "samples": [
+    "sample",
+    0
+   ],
+   "vae": [
+    "vae",
+    0
+   ]
+  }
+ },
+ "save_raw": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "image",
+    0
+   ],
+   "filename_prefix": "devo_plant/example-raw"
+  }
+ },
+ "cut_model": {
+  "class_type": "LoadBackgroundRemovalModel",
+  "inputs": {
+   "bg_removal_name": "birefnet.safetensors"
+  }
+ },
+ "mask": {
+  "class_type": "RemoveBackground",
+  "inputs": {
+   "bg_removal_model": [
+    "cut_model",
+    0
+   ],
+   "image": [
+    "image",
+    0
+   ],
+   "resolution": 1024
+  }
+ },
+ "mask_small_img": {
+  "class_type": "MaskToImage",
+  "inputs": {
+   "mask": [
+    "mask",
+    0
+   ]
+  }
+ },
+ "mask_small_scaled": {
+  "class_type": "ImageScale",
+  "inputs": {
+   "image": [
+    "mask_small_img",
+    0
+   ],
+   "upscale_method": "bilinear",
+   "width": 512,
+   "height": 512,
+   "crop": "disabled"
+  }
+ },
+ "mask_small": {
+  "class_type": "ImageToMask",
+  "inputs": {
+   "image": [
+    "mask_small_scaled",
+    0
+   ],
+   "channel": "red"
+  }
+ },
+ "mask_inv": {
+  "class_type": "InvertMask",
+  "inputs": {
+   "mask": [
+    "mask_small",
+    0
+   ]
+  }
+ },
+ "small": {
+  "class_type": "ImageScale",
+  "inputs": {
+   "image": [
+    "image",
+    0
+   ],
+   "upscale_method": "lanczos",
+   "width": 512,
+   "height": 512,
+   "crop": "disabled"
+  }
+ },
+ "quant": {
+  "class_type": "TS_ImageQuantize",
+  "inputs": {
+   "image": [
+    "small",
+    0
+   ],
+   "colors": 14,
+   "dither": "Clear"
+  }
+ },
+ "mask_tight": {
+  "class_type": "GrowMask",
+  "inputs": {
+   "mask": [
+    "mask_inv",
+    0
+   ],
+   "expand": 1,
+   "tapered_corners": true
+  }
+ },
+ "cut": {
+  "class_type": "JoinImageWithAlpha",
+  "inputs": {
+   "image": [
+    "quant",
+    0
+   ],
+   "alpha": [
+    "mask_tight",
+    0
+   ]
+  }
+ },
+ "save_cut": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "cut",
+    0
+   ],
+   "filename_prefix": "devo_plant/example-cut"
+  }
+ },
+ "trace": {
+  "class_type": "TS_ImageToSVGStringColor_Vtracer",
+  "inputs": {
+   "image": [
+    "cut",
+    0
+   ],
+   "hierarchical": "cutout",
+   "mode": "polygon",
+   "filter_speckle": 10,
+   "color_precision": 6,
+   "layer_difference": 16,
+   "corner_threshold": 60,
+   "length_threshold": 4.0,
+   "max_iterations": 10,
+   "splice_threshold": 45,
+   "path_precision": 1
+  }
+ },
+ "svg": {
+  "class_type": "TS_SVGStringToSVGBytesIO",
+  "inputs": {
+   "SVG_String": [
+    "trace",
+    0
+   ]
+  }
+ },
+ "save_svg": {
+  "class_type": "SaveSVGNode",
+  "inputs": {
+   "svg": [
+    "svg",
+    0
+   ],
+   "filename_prefix": "devo_plant/example"
+  }
+ },
+ "preview": {
+  "class_type": "TS_SVGStringToImage",
+  "inputs": {
+   "SVG_String": [
+    "trace",
+    0
+   ]
+  }
+ },
+ "save_preview": {
+  "class_type": "SaveImage",
+  "inputs": {
+   "images": [
+    "preview",
+    0
+   ],
+   "filename_prefix": "devo_plant/example-svgpreview"
+  }
+ }
+}

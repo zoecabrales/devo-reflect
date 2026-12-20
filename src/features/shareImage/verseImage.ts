@@ -73,9 +73,9 @@ export function watermarkSite(): string | null {
 }
 
 const VERSE_FONT = '"Georgia", "Times New Roman", serif';
-const UI_FONT =
+export const UI_FONT =
   '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
-const BRAND_FONT = '"Oswald_700Bold", "Oswald", Impact, sans-serif';
+export const BRAND_FONT = '"Oswald_700Bold", "Oswald", Impact, sans-serif';
 
 /** A word on the image; a verse number is glued to the word after it. */
 type Part = { text: string; num: boolean };
@@ -177,6 +177,59 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
 }
 
+/** Loads what the watermark needs: the brand font and the logo. */
+export async function loadBrand(): Promise<HTMLImageElement | null> {
+  // Make sure the brand font is ready before measuring / drawing
+  try {
+    await document.fonts?.load(`700 40px ${BRAND_FONT}`);
+  } catch {
+    // Falls back to the next font in the list
+  }
+  return loadImage("/icon-192.png");
+}
+
+/**
+ * Draws the Devo Reflect watermark (a rule, the logo tile, the name and the
+ * site address) with its top at `fy`. `logo` comes from loadBrand.
+ */
+export function drawWatermark(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  fy: number,
+  padX: number,
+  s: (typeof IMAGE_STYLES)[ImageStyle],
+  logo: HTMLImageElement | null,
+) {
+  ctx.textAlign = "left";
+  ctx.fillStyle = s.rule;
+  ctx.fillRect(padX, fy, w - padX * 2, 2);
+  const tile = 72;
+  const ty = fy + 40;
+  ctx.save();
+  roundRect(ctx, padX, ty, tile, tile, 18);
+  ctx.fillStyle = "#ffffff";
+  ctx.fill();
+  ctx.clip();
+  if (logo) ctx.drawImage(logo, padX - 6, ty - 6, tile + 12, tile + 12);
+  ctx.restore();
+  // Thin outline so the white tile still reads on light backgrounds
+  roundRect(ctx, padX, ty, tile, tile, 18);
+  ctx.strokeStyle = s.rule;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.font = `700 40px ${BRAND_FONT}`;
+  ctx.fillStyle = s.text;
+  ctx.textBaseline = "middle";
+  ctx.fillText("Devo Reflect", padX + tile + 24, ty + tile / 2 - 2);
+  const site = watermarkSite();
+  if (site) {
+    ctx.font = `500 30px ${UI_FONT}`;
+    ctx.fillStyle = s.muted;
+    ctx.textAlign = "right";
+    ctx.fillText(site, w - padX, ty + tile / 2);
+  }
+}
+
 export interface VerseImageResult {
   blob: Blob;
   /** True when the passage was too long and had to be cut short with "…". */
@@ -198,13 +251,7 @@ export async function renderVerseImage(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas is not available.");
 
-  // Make sure the brand font is ready before measuring / drawing
-  try {
-    await document.fonts?.load(`700 40px ${BRAND_FONT}`);
-  } catch {
-    // Falls back to the next font in the list
-  }
-  const logo = await loadImage("/icon-192.png");
+  const logo = await loadBrand();
 
   // Background
   const grad = ctx.createLinearGradient(0, 0, w, h);
@@ -333,33 +380,7 @@ export async function renderVerseImage(
 
   // Watermark: logo tile, name and site address
   const fy = h - footerH - (input.format === "story" ? 80 : 0);
-  ctx.fillStyle = s.rule;
-  ctx.fillRect(padX, fy, w - padX * 2, 2);
-  const tile = 72;
-  const ty = fy + 40;
-  ctx.save();
-  roundRect(ctx, padX, ty, tile, tile, 18);
-  ctx.fillStyle = "#ffffff";
-  ctx.fill();
-  ctx.clip();
-  if (logo) ctx.drawImage(logo, padX - 6, ty - 6, tile + 12, tile + 12);
-  ctx.restore();
-  // Thin outline so the white tile still reads on light backgrounds
-  roundRect(ctx, padX, ty, tile, tile, 18);
-  ctx.strokeStyle = s.rule;
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.font = `700 40px ${BRAND_FONT}`;
-  ctx.fillStyle = s.text;
-  ctx.textBaseline = "middle";
-  ctx.fillText("Devo Reflect", padX + tile + 24, ty + tile / 2 - 2);
-  const site = watermarkSite();
-  if (site) {
-    ctx.font = `500 30px ${UI_FONT}`;
-    ctx.fillStyle = s.muted;
-    ctx.textAlign = "right";
-    ctx.fillText(site, w - padX, ty + tile / 2);
-  }
+  drawWatermark(ctx, w, fy, padX, s, logo);
 
   return new Promise((resolve, reject) =>
     canvas.toBlob(
@@ -401,7 +422,7 @@ export async function shareOrDownload(
   fileName: string,
   caption: string,
 ): Promise<"shared" | "downloaded" | "cancelled"> {
-  const file = new File([blob], fileName, { type: "image/png" });
+  const file = new File([blob], fileName, { type: blob.type || "image/png" });
   const nav = navigator as Navigator & {
     canShare?: (data: ShareData) => boolean;
   };
