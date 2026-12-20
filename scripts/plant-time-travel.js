@@ -82,7 +82,7 @@ async function main() {
   }
   const [cmd, a, b] = args;
   const uid = await findUid(uidFlag);
-  const ref = db.doc(`users/${uid}/garden/main`);
+  const ref = db.doc(`gardens/${uid}`);
   const snap = await ref.get();
 
   if (cmd === "reset") {

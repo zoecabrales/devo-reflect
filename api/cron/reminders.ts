@@ -21,6 +21,7 @@
 import { getDailyVerseRef, getPHTDateString } from "../../src/utils/dailyVerse";
 import { adminAuth, adminDb } from "../_lib/admin";
 import { deleteOldReports } from "../_lib/errorStore";
+import { deleteOrphanedGardens } from "../_lib/gardenCleanup";
 import { notificationSettings, PushMessage, sendToUser } from "../_lib/push";
 
 export type ReminderSlot = "morning" | "evening";
@@ -134,9 +135,13 @@ export async function GET(request: Request): Promise<Response> {
     `reminders ${slot} ${date}: ${uids.length} accounts, ${sent} sent, ${skipped} skipped, ${failed} failed`,
   );
   // Once a day, with the morning run: clear out old error reports
+  // and gardens left behind by a failed account deletion
   if (slot === "morning" && !email) {
     await deleteOldReports(date).catch((e) =>
       console.error("could not delete old error reports", e),
+    );
+    await deleteOrphanedGardens().catch((e) =>
+      console.error("could not delete gardens left by deleted accounts", e),
     );
   }
   const status = failed > 0 && sent === 0 ? 500 : 200;

@@ -1,42 +1,64 @@
 import { LEADERBOARD_ENABLED } from "@/src/constants/features";
 import { emitWatered } from "@/src/features/garden/wateredEvents";
 import { parseGarden } from "@/src/features/garden/gardenParse";
-import { waterAll, type Garden } from "@/src/features/garden/gardenRules";
-import {
-  clearPlants,
-  collectSeed,
-  plantSeed,
-  removeDeadPlant,
-  tradePouch,
-} from "@/src/features/garden/gardenSeeds";
-import { dateKeyOf } from "@/src/utils/dateKey";
+import { serverToday } from "@/src/features/garden/gardenActions";
+import { isGardenDead, type Garden } from "@/src/features/garden/gardenRules";
 import { withTimeout } from "@/src/utils/withTimeout";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import {
-  doc,
-  getDoc,
-  runTransaction,
-  serverTimestamp,
-  type Transaction,
-} from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
 import { reportError } from "./errorReports";
-import { db } from "./firebase";
+import { auth, db } from "./firebase";
 import { recordDevotion, retryDevotion } from "./leaderboard";
 
-// Firestore path: users/{uid}/garden/main
-// One document per user, holding up to five plants and a pouch of seeds.
-// Health and stage are never stored; they are worked out from lastWateredOn
-// and growthDays when shown. `pouch` and the per-plant seed fields were added
-// later and are missing from older documents.
-export function gardenDoc(uid: string) {
-  return doc(db, "users", uid, "garden", "main");
+// The garden is kept by the server (api/garden.ts, saved at gardens/{uid}). The
+// app reads it and asks the server for each change, so a device can't choose a
+// seed's species or add growth. Only watering works offline: the days are kept
+// on the device and sent later, within a short grace window.
+const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? "";
+
+/** What the server answers to a garden request. */
+export interface GardenReply {
+  garden: Garden | null;
+  /** False when the request changed nothing. */
+  changed: boolean;
+  /** For gifts: "ok", "full" or "gone". */
+  result?: string;
 }
 
-/** Saves a garden as part of a transaction. */
-export function writeGarden(tx: Transaction, uid: string, garden: Garden): void {
-  // merge: a later version may keep more fields in this document
-  tx.set(gardenDoc(uid), { ...garden, updatedAt: serverTimestamp() }, { merge: true });
+/** Asks the server for a garden action. Rejects when it can't be reached or refuses. */
+export async function askGarden(body: Record<string, unknown>): Promise<GardenReply> {
+  const token = await auth.currentUser?.getIdToken();
+  if (!token) throw new Error("Not signed in");
+  const response = await fetch(`${API_BASE}/api/garden`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error(`The garden server answered ${response.status}`);
+  const data = (await response.json()) as { garden?: Record<string, unknown>; changed?: boolean; result?: string };
+  return { garden: parseGarden(data.garden), changed: data.changed ?? true, result: data.result };
 }
+
+/**
+ * Deletes the login and the garden together, on the server (api/account.ts).
+ * The garden can't be deleted on its own, or someone could replant for a new
+ * seed. Needs a sign-in from the last few minutes, so the token is refreshed
+ * after the password check.
+ */
+export async function deleteAccountOnServer(): Promise<void> {
+  const token = await auth.currentUser?.getIdToken(true);
+  if (!token) throw new Error("Not signed in");
+  const response = await fetch(`${API_BASE}/api/account`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ action: "delete" }),
+  });
+  if (!response.ok) throw new Error(`The account server answered ${response.status}`);
+}
+
+// Firestore path: gardens/{uid}, written only by the server. A garden saved by
+// an earlier version (users/{uid}/garden/main) is not used.
+const serverGardenDoc = (uid: string) => doc(db, "gardens", uid);
 
 /** Waterings that could not be saved (offline), as "YYYY-MM-DD" keys. */
 const pendingKey = (uid: string) => `garden:pending:${uid}`;
@@ -44,14 +66,13 @@ const pendingKey = (uid: string) => `garden:pending:${uid}`;
 /** How long a watering may take before it is kept for later instead. */
 const SAVE_TIMEOUT_MS = 8000;
 
-/** The day each user was last synced, so repeat acts skip Firestore. */
+/** The day each user was last synced, so repeat acts skip the server. */
 const syncedToday = new Map<string, string>();
 
 /** The user's garden, or null when nothing has been planted. */
 export async function loadGarden(uid: string): Promise<Garden | null> {
   if (!uid) return null;
-  const snap = await getDoc(gardenDoc(uid));
-  return parseGarden(snap.data());
+  return parseGarden((await getDoc(serverGardenDoc(uid))).data());
 }
 
 async function readPending(uid: string): Promise<string[]> {
@@ -75,44 +96,32 @@ export async function syncGarden(uid: string, today?: string): Promise<boolean> 
   // On app start: a devotion done offline earlier today reaches the board now
   if (!today && LEADERBOARD_ENABLED) onBoard(retryDevotion(uid));
   const pending = await readPending(uid);
-  const dates = today ? [...pending, today] : pending;
-  if (dates.length === 0) return false;
+  if (!today && pending.length === 0) return false;
 
-  const ref = gardenDoc(uid);
-  const saved = await withTimeout<{
-    watered: string[];
-    lastWateredOn: string;
-  } | null>(
-    runTransaction(db, async (tx) => {
-      const current = parseGarden((await tx.get(ref)).data());
-      const result = waterAll(current, dates, Math.random);
-      if (result.watered.length > 0 && result.garden) {
-        writeGarden(tx, uid, result.garden);
-      }
-      return {
-        watered: result.watered,
-        lastWateredOn: result.garden?.lastWateredOn ?? "",
-      };
-    }),
+  const reply = await withTimeout<GardenReply | null>(
+    askGarden({ action: "water", dates: pending.slice(-7), ...(today ? {} : { today: false }) }),
     SAVE_TIMEOUT_MS,
     null,
   );
 
-  if (saved === null) {
-    // Offline or too slow: keep the dates for the next attempt
+  if (reply === null) {
+    // Offline or too slow: keep today for the next attempt
     const alreadyKept = !today || pending.includes(today);
     if (!alreadyKept) {
-      await AsyncStorage.setItem(pendingKey(uid), JSON.stringify(dates));
+      await AsyncStorage.setItem(pendingKey(uid), JSON.stringify([...pending, today]));
     }
     return !alreadyKept;
   }
 
   await AsyncStorage.removeItem(pendingKey(uid));
-  // Skip Firestore for the rest of the day only once today is really
+  // Skip the server for the rest of the day only once the garden is really
   // watered. A dead garden is not, so it is checked again after replanting
   // (here or on another device).
-  if (today && saved.lastWateredOn >= today) syncedToday.set(uid, today);
-  return !!today && saved.watered.includes(today);
+  const garden = reply.garden;
+  if (today && garden && garden.lastWateredOn && !isGardenDead(garden, serverToday(Date.now()))) {
+    syncedToday.set(uid, today);
+  }
+  return !!today && reply.changed;
 }
 
 /** Watches a leaderboard count: it must never get in the garden's way. */
@@ -137,64 +146,45 @@ export async function waterFromActivity(uid: string): Promise<void> {
   // The board counts devotions, not growth: a dead garden still counts
   if (LEADERBOARD_ENABLED) onBoard(recordDevotion(uid));
   try {
-    if (await syncGarden(uid, dateKeyOf(Date.now()))) emitWatered();
+    if (await syncGarden(uid, serverToday(Date.now()))) emitWatered();
   } catch (error) {
     console.warn("Garden not watered", error);
     reportError(error);
   }
 }
 
-/**
- * Changes the saved garden with one of the pure rules, which returns the new
- * garden or null when the change is not allowed. Returns the garden as saved,
- * or null when nothing changed. Throws when it cannot be saved (offline).
- */
-async function changeGarden(
-  uid: string,
-  change: (garden: Garden | null) => Garden | null,
-): Promise<Garden | null> {
+/** Runs a garden action; the garden as saved, or null when nothing changed. */
+async function change(uid: string, body: Record<string, unknown>): Promise<Garden | null> {
   if (!uid) return null;
-  const ref = gardenDoc(uid);
-  return runTransaction(db, async (tx) => {
-    const next = change(parseGarden((await tx.get(ref)).data()));
-    if (next) writeGarden(tx, uid, next);
-    return next;
-  });
+  const reply = await askGarden(body);
+  return reply.changed ? reply.garden : null;
 }
 
 /** Collects the seed a plant has ready into the pouch. */
-export function collectSeedFrom(uid: string, plantId: string): Promise<Garden | null> {
-  const today = dateKeyOf(Date.now());
-  return changeGarden(uid, (g) => (g ? collectSeed(g, plantId, today, Math.random) : null));
-}
+export const collectSeedFrom = (uid: string, plantId: string) =>
+  change(uid, { action: "collect", plantId });
 
 /** Plants the pouch seed at `index` in an empty spot. */
 export async function plantSeedFromPouch(uid: string, index: number): Promise<Garden | null> {
-  const today = dateKeyOf(Date.now());
-  const saved = await changeGarden(uid, (g) => plantSeed(g, index, today, Math.random));
+  const saved = await change(uid, { action: "plant", index });
   // A seed planted in an empty garden can still be watered today
   if (saved) syncedToday.delete(uid);
   return saved;
 }
 
 /** Trades a full pouch for one random seed. */
-export function tradeSeedPouch(uid: string): Promise<Garden | null> {
-  return changeGarden(uid, (g) => (g ? tradePouch(g, Math.random) : null));
-}
+export const tradeSeedPouch = (uid: string) => change(uid, { action: "trade" });
 
 /** Removes one plant that has died; the others and the pouch are kept. */
-export function removePlant(uid: string, plantId: string): Promise<Garden | null> {
-  const today = dateKeyOf(Date.now());
-  return changeGarden(uid, (g) => (g ? removeDeadPlant(g, plantId, today) : null));
-}
+export const removePlant = (uid: string, plantId: string) =>
+  change(uid, { action: "remove", plantId });
 
 /**
  * Removes the plants of a dead garden; the pouch is kept. The next watering
  * plants a new random seed unless one is planted from the pouch first.
  */
 export async function clearGarden(uid: string): Promise<Garden | null> {
-  if (!uid) return null;
-  const saved = await changeGarden(uid, (g) => (g ? clearPlants(g) : null));
+  const saved = await change(uid, { action: "clear" });
   await AsyncStorage.removeItem(pendingKey(uid));
   syncedToday.delete(uid);
   return saved;

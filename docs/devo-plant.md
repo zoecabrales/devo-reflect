@@ -173,6 +173,13 @@ To see what days passing does, run the app against the local Firebase
 emulators and move the saved garden forward with a helper script. It works
 only on the emulator, so it can't touch real accounts.
 
+**Needs the garden server.** The garden is now kept by `/api/garden` (see
+"Server-kept garden" below), which the web app calls. Locally that function has
+to be running too, with `FIRESTORE_EMULATOR_HOST`, `FIREBASE_AUTH_EMULATOR_HOST`
+and a `FIREBASE_SERVICE_ACCOUNT` for the demo project, and
+`EXPO_PUBLIC_API_BASE_URL` pointing at it. Until there is a local runner for it
+(not built yet), watering in the emulator app will not save.
+
 1. In one terminal: `npm run emulators`.
 2. In another, start the web app against it:
    `EXPO_PUBLIC_USE_FIREBASE_EMULATOR=true EXPO_PUBLIC_FIREBASE_API_KEY=demo-key EXPO_PUBLIC_FIREBASE_APP_ID=demo-app npx expo start --web`.
@@ -186,3 +193,21 @@ only on the emulator, so it can't touch real accounts.
    - `skip 5`: as if 5 days passed with no watering (thirsty, wilting, dead).
    - `species oak`: change the first plant's species.
    - `reset`: delete the garden and start again.
+
+## Server-kept garden
+
+The garden lives at `gardens/{uid}`, which only the server writes
+(`api/garden.ts`, using `src/features/garden/gardenActions.ts`). The app reads
+it and asks for each change: water, plant, collect, trade, remove, clear, and
+the seed gifts (send, accept, decline, take back). The server uses its own
+clock (UTC+8, like the board) and its own dice, so a device can't choose a
+seed's species, add growth, or backdate a watering. Seed gifts are created only
+by the server, taking the species from the sender's pouch.
+
+- **Offline:** only watering. The device keeps the days and sends them with the
+  next request. The server counts each day once, only days within the last 3,
+  never a future day. Planting, collecting, trading and gifting need a connection.
+- **Older gardens:** a garden saved at `users/{uid}/garden/main` is copied over
+  by the first request. That old path can no longer be written from the app.
+- **Before release:** needs a rules deploy, and `/api/garden` live on Vercel
+  (it uses the same `FIREBASE_SERVICE_ACCOUNT` as the other functions).
